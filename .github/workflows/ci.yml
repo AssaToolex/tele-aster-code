@@ -33,7 +33,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libjansson-dev libcurl4-openssl-dev
-      - name: Build and run tests
+      - name: Run AGI tests
         run: |
           if [ -f agi/tests/Makefile ]; then
             make -C agi/tests run

@@ -1,10 +1,68 @@
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
 # tele-aster-code
-Tele aster code
 
-![CI](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml/badge.svg)
+**On-device ASR for Asterisk via TinyASR** — a speech recognition module that runs inside the Asterisk process (no external TCP ASR server), plus AGI scripts for OpenCode v2 API integration.
 
-## Лицензия
+**On-device ASR для Asterisk через TinyASR** — модуль распознавания речи, который работает внутри процесса Asterisk (без внешнего TCP-сервера ASR), плюс AGI-скрипты для интеграции с OpenCode v2 API.
 
-Этот проект распространяется под лицензией **GPL-2.0-only**.  
-Полный текст лицензии доступен в файле [LICENSE](LICENSE).
+[![CI](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml/badge.svg)](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml)
 
+## Features / Возможности
+
+- **Real-time on-device ASR** — TinyASR runs in-process / распознавание в реальном времени внутри процесса
+- **Multiple utterances per call** — EOU or DTMF `*` / несколько реплик за звонок — EOU или DTMF `*`
+- **Caller beep confirmation** / пик-подтверждение абоненту
+- **Async webhook** with retry and Basic/Bearer auth / асинхронный вебхук с retry и Basic/Bearer auth
+- **Multilanguage** via `ASRTINY_LANG` (e.g. `ru`, `en-ru-uk`) / мультиязычность через `ASRTINY_LANG`
+- **AGI tools**: OpenCode session selection by digit 1–9, DTMF IP validation / выбор сессии OpenCode по цифре 1–9, валидация IP из DTMF
+- **Graceful unload** — active webhooks are canceled / активные вебхуки отменяются при выгрузке
+
+## Project layout / Состав
+
+- `app/` — Asterisk module (`app_asr_tiny.c`) and webhook sender (`webhook.c/.h`)
+- `agi/` — AGI utilities/library (`opencode_select`, `ip_normalize`, `asr_tiny_lib`)
+- `agi/tests/` — unit/property tests for AGI library
+- `docs/` — deployment, architecture, protocol docs
+- `examples/` — sample `pjsip.conf` and `extensions.conf`
+- `scripts/` — build/install helper and SPDX check
+
+## Quick start / Быстрый старт
+
+```bash
+# 1. Build libtinyasr.a (C API)
+cd /opt/tinyasr && cargo build --release --features c-api
+
+# 2. Build and install the Asterisk module
+./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr
+
+# 3. Configure models
+export TINYASR_ASR_PATH=/opt/models/en-ru-uk.tzf
+export TINYASR_VAD_PATH=/opt/models/silero_vad.onnx
+
+# 4. Load module
+asterisk -rx "module load app_asr_tiny"
+```
+
+## Documentation / Документация
+
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — deployment guide / пошаговое развёртывание
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture and API / архитектура и API
+- [docs/PROTOCOL.md](docs/PROTOCOL.md) — events and webhook format / формат событий и вебхука
+
+## Tests / Тесты
+
+```bash
+make -C agi/tests run
+```
+
+## Security
+
+See [SECURITY.md](SECURITY.md).
+
+## License / Лицензия
+
+GPL-2.0-only. See [LICENSE](LICENSE).
+
+This module is a derivative work of Asterisk (GPL-2.0). TinyASR (MIT) is GPL-2.0 compatible.
+
+Модуль — производное от Asterisk (GPL-2.0). TinyASR (MIT) совместим с GPL-2.0.
