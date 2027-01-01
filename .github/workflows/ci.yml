@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  spdx-check:
+    name: SPDX Header Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check SPDX headers
+        run: |
+          fail=0
+          for f in $(find . -type f \( -name '*.c' -o -name '*.h' -o -name '*.sh' \) -not -path './.git/*'); do
+            if ! head -n 5 "$f" | grep -Fq "SPDX-License-Identifier: GPL-2.0-only"; then
+              echo "::error file=$f::Missing SPDX header"
+              fail=1
+            fi
+          done
+          exit $fail
+
+  agi-tests:
+    name: AGI Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libjansson-dev libcurl4-openssl-dev
+      - name: Build and run tests
+        run: |
+          if [ -f agi/tests/Makefile ]; then
+            make -C agi/tests run
+          else
+            echo "::warning::agi/tests/Makefile not found, skipping"
+          fi
