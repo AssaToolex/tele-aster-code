@@ -1,0 +1,11 @@
+SPDX-License-Identifier: GPL-2.0-only
+
+Все исходные файлы в этом репозитории должны начинаться
+со строки SPDX-идентификатора, соответствующей типу файла:
+
+  C/C++ (.c, .h)      : /* SPDX-License-Identifier: GPL-2.0-only */
+  Shell (.sh)         : # SPDX-License-Identifier: GPL-2.0-only
+  Makefile            : # SPDX-License-Identifier: GPL-2.0-only
+  YAML (.yml, .yaml)  : # SPDX-License-Identifier: GPL-2.0-only
+  INI/Conf (.conf)    : ; SPDX-License-Identifier: GPL-2.0-only
+  
