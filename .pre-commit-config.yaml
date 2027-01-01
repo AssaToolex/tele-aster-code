@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+repos:
+  - repo: local
+    hooks:
+      - id: spdx-header-check
+        name: SPDX header check (GPL-2.0-only)
+        entry: scripts/check-spdx.sh
+        language: system
+        files: \.(c|h|sh)$
+        pass_filenames: true
