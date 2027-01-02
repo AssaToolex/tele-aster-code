@@ -35,7 +35,12 @@
 cd /opt/tinyasr && cargo build --release --features c-api
 
 # 2. Build and install the Asterisk module
-./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr
+# Option A (recommended here): system Asterisk headers (asterisk-dev)
+sudo apt-get install -y asterisk asterisk-dev
+./scripts/build_tiny_system.sh /opt/tinyasr
+
+# Option B: build inside Asterisk source tree
+# ./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr
 
 # 3. Configure models
 export TINYASR_ASR_PATH=/opt/models/en-ru-uk.tzf
