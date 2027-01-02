@@ -84,7 +84,10 @@ module-build:
       docker run --rm --platform "linux/${ARCH}"         -e DEBIAN_FRONTEND=noninteractive         -e TINYASR_REPO="$TINYASR_REPO"         -e TINYASR_REF="$TINYASR_REF"         -v "$CI_PROJECT_DIR:/work" -w /work         "ubuntu:${UBUNTU_VERSION}" bash -lc '
           set -euo pipefail
           apt-get update
-          apt-get install -y build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file ca-certificates curl
+          apt-get install -y --no-install-recommends software-properties-common ca-certificates curl gnupg
+          add-apt-repository -y universe || true
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
           curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
           . "$HOME/.cargo/env"
           git clone "$TINYASR_REPO" /tmp/tinyasr
