@@ -89,13 +89,14 @@ module-build:
           apt-get update
           apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
           curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
-          . "$HOME/.cargo/env"
+          . "${CARGO_HOME:-$HOME/.cargo}/env"
           git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
           if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
           cd /tmp/tinyasr && cargo build --release --features c-api
           cd /work
           OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
           apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
+          chmod -R a+rwX dist
         '
   artifacts:
     name: "app_asr_tiny-ubuntu-${UBUNTU_VERSION}-${ARCH}"
