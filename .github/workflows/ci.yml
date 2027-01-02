@@ -83,13 +83,31 @@ jobs:
         if: matrix.arch == 'arm64'
         uses: docker/setup-qemu-action@v3
 
+      - name: Prepare cargo cache dirs
+        run: mkdir -p .cache/cargo/registry .cache/cargo/git .cache/tinyasr-target
+
+      - name: Cache cargo/tinyasr build
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/cargo/registry
+            .cache/cargo/git
+            .cache/tinyasr-target
+          key: ${{ runner.os }}-${{ matrix.arch }}-ubuntu-${{ matrix.ubuntu }}-tinyasr-${{ env.TINYASR_REF }}-${{ hashFiles('scripts/build_module_ci.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.arch }}-ubuntu-${{ matrix.ubuntu }}-tinyasr-
+
       - name: Build in Ubuntu container
         run: |
           docker run --rm --platform linux/${{ matrix.arch }} \
             -e DEBIAN_FRONTEND=noninteractive \
             -e TINYASR_REPO="$TINYASR_REPO" \
             -e TINYASR_REF="$TINYASR_REF" \
+            -e CARGO_HOME=/cargo \
+            -e CARGO_TARGET_DIR=/cargo-target \
             -v "$PWD:/work" -w /work \
+            -v "$PWD/.cache/cargo:/cargo" \
+            -v "$PWD/.cache/tinyasr-target:/cargo-target" \
             ubuntu:${{ matrix.ubuntu }} bash -lc '
               set -euo pipefail
               apt-get update
@@ -99,11 +117,19 @@ jobs:
               apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
               curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
               . "$HOME/.cargo/env"
-              git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
-              if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
+              if [ ! -d /tmp/tinyasr/.git ]; then
+                git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
+              else
+                git -C /tmp/tinyasr fetch --depth 1 origin && git -C /tmp/tinyasr reset --hard FETCH_HEAD || true
+              fi
+              if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr fetch --depth 1 origin "$TINYASR_REF" && git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
               cd /tmp/tinyasr && cargo build --release --features c-api
+              mkdir -p /tmp/tinyasr/target/release
+              cp /cargo-target/release/libtinyasr.a /tmp/tinyasr/target/release/libtinyasr.a
               cd /work
               OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
+              cp /cargo-target/release/libtinyasr.a dist/
+              cp /tmp/tinyasr/include/tinyasr.h dist/
               apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
               chmod -R a+rwX dist
             '
