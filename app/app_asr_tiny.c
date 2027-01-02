@@ -69,8 +69,21 @@ static tinyasr_models *g_models = NULL;
 static void *real_session_new(void *models, const char *langs,
                               const char *start_lang, void *clock, int beam)
 {
+    const char *lang = (start_lang && start_lang[0]) ? start_lang : langs;
+    char lang_buf[64];
+    if (lang && strchr(lang, ',')) {
+        /* dkaraush/tinyasr C API accepts one language; use first from list */
+        size_t n = strcspn(lang, ",");
+        if (n >= sizeof(lang_buf)) n = sizeof(lang_buf) - 1;
+        memcpy(lang_buf, lang, n);
+        lang_buf[n] = '\0';
+        lang = lang_buf;
+    }
     return tinyasr_session_new((tinyasr_models *)models,
-                               langs, start_lang, clock, beam);
+                               lang,
+                               (double (*)(void))clock,
+                               (uint32_t)beam,
+                               0, NULL, 0);
 }
 
 static void real_session_free(void *session)
@@ -168,13 +181,13 @@ static void fire_webhook(struct ast_channel *chan,
     if (!payload) return;
 
     job = ast_calloc(1, sizeof(*job));
-    if (!job) { free(payload); return; }
+    if (!job) { ast_free(payload); return; }
 
     job->url        = ast_strdup(url_subst);
     job->payload    = ast_strdup(payload);
     job->bearer     = ast_strdup(bearer ? bearer : "");
     job->timeout_ms = 5000;
-    free(payload);
+    ast_free(payload);
 
     if (!job->url || !job->payload || !job->bearer) {
         webhook_free(job);
@@ -582,5 +595,8 @@ static int unload_module(void)
     return rc;
 }
 
-AST_MODULE_INFO_STANDARD_EXTENDED(ASTERISK_GPL_KEY,
-    "TinyASR on-device ASR application");
+AST_MODULE_INFO(ASTERISK_GPL_KEY, AST_MODFLAG_DEFAULT, "TinyASR on-device ASR application",
+    .support_level = AST_MODULE_SUPPORT_EXTENDED,
+    .load = load_module,
+    .unload = unload_module,
+);
