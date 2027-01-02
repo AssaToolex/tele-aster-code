@@ -49,11 +49,15 @@ release-artifacts:
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends build-essential gcc libjansson-dev libcurl4-openssl-dev ca-certificates
   script:
-    - mkdir -p dist
-    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o dist/opencode_select-linux-x86_64 agi/opencode_select.c agi/opencode_select_lib.c -ljansson -lcurl
-    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o dist/ip_normalize-linux-x86_64 agi/ip_normalize.c agi/opencode_select_lib.c -ljansson -lcurl
-    - cd dist && sha256sum * > SHA256SUMS-linux-x86_64.txt
+    - mkdir -p "dist/tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64"
+    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o "dist/tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64/opencode_select" agi/opencode_select.c agi/opencode_select_lib.c -ljansson -lcurl
+    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o "dist/tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64/ip_normalize" agi/ip_normalize.c agi/opencode_select_lib.c -ljansson -lcurl
+    - chmod +x dist/tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64/*
+    - cp LICENSE README.md "dist/tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64/"
+    - tar -C dist -czf "dist/tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64.tar.gz" "tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64"
+    - cd dist && sha256sum "tele-aster-code-agi-${CI_COMMIT_TAG}-linux-x86_64.tar.gz" > "SHA256SUMS-${CI_COMMIT_TAG}-linux-x86_64.txt"
   artifacts:
     paths:
-      - dist/
+      - dist/*.tar.gz
+      - dist/SHA256SUMS-*.txt
     expire_in: never

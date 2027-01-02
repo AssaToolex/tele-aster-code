@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-2.0-only -->
 # CI / Releases
 
+## Versioning
+
+- Project version is tracked in `VERSION`.
+- Changes are tracked in `CHANGELOG.md`.
+- Release tags use the format `vX.Y.Z` (example: `v0.1.0`).
+
 ## CI
 
 ### GitHub Actions
@@ -25,28 +31,33 @@ Stages/jobs:
 Workflow: `.github/workflows/release.yml`
 
 On tag push (`v*`), GitHub Actions:
-1. builds AGI helper binaries (`opencode_select-linux-x86_64`, `ip_normalize-linux-x86_64`)
-2. generates `SHA256SUMS-linux-x86_64.txt`
-3. publishes a GitHub Release with artifacts and generated release notes
+1. runs checks (SPDX + AGI tests)
+2. builds AGI helper binaries (`opencode_select`, `ip_normalize`) on `ubuntu-24.04` (linux-x86_64)
+3. packages `tele-aster-code-agi-<tag>-linux-x86_64.tar.gz`
+4. generates `SHA256SUMS-<tag>-linux-x86_64.txt`
+5. publishes a GitHub Release with artifacts and generated release notes
 
 Example:
 
 ```bash
+# update VERSION / CHANGELOG first
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
 ### GitLab
-`.gitlab-ci.yml` includes `release-artifacts` (tag-only) that builds the same binaries and stores them as job artifacts.
+`.gitlab-ci.yml` includes `release-artifacts` (tag-only) that builds the same package and stores it as job artifacts.
 
 ## Scope / Ограничения
 
-CI release artifacts include **AGI helper binaries only**.
+CI release artifacts include **AGI helper binaries only** (linux-x86_64, dynamically linked against system glibc/libjansson/libcurl).
 
 The Asterisk module (`app_asr_tiny.c`) is built on the target system with:
 
 ```bash
 ./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr
+# or
+./scripts/build_tiny_system.sh /opt/tinyasr
 ```
 
-Reason: module build requires Asterisk source headers/tree and TinyASR (`libtinyasr.a`, `tinyasr.h`).
+Reason: module build requires Asterisk source/headers and TinyASR (`libtinyasr.a`, `tinyasr.h`).

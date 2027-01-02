@@ -66,10 +66,10 @@ make -C agi/tests run
 
 - **GitHub Actions**: SPDX check, AGI tests, AGI binaries build (`.github/workflows/ci.yml`).
 - **GitLab CI**: equivalent pipeline (`.gitlab-ci.yml`).
-- **Release (tag `v*`)**: builds and publishes AGI helper binaries (`opencode_select`, `ip_normalize`) + SHA256 checksums.
+- **Release (tag `v*`)**: runs checks, then builds and publishes AGI helper binaries (`opencode_select`, `ip_normalize`) as a `tar.gz` + SHA256 checksums.
   - GitHub: `.github/workflows/release.yml` (GitHub Release assets)
   - GitLab: `release-artifacts` job (tag artifacts)
-- Details: [docs/RELEASING.md](docs/RELEASING.md)
+- Versioning: `VERSION` + `CHANGELOG.md` (see [docs/RELEASING.md](docs/RELEASING.md))
 
 ```bash
 # create a release tag
@@ -77,7 +77,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-> Note: CI releases publish AGI helper binaries only. The Asterisk module (`app_asr_tiny.c`) is built on the target system via `scripts/build_tiny.sh` (requires Asterisk sources/headers and TinyASR).
+> Note: CI releases publish AGI helper binaries only (linux-x86_64). The Asterisk module (`app_asr_tiny.c`) is built on the target system via `scripts/build_tiny_system.sh` or `scripts/build_tiny.sh` (requires Asterisk headers/sources and TinyASR).
 
 ## Security
 

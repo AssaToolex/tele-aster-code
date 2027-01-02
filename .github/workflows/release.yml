@@ -10,9 +10,35 @@ permissions:
   contents: write
 
 jobs:
+  checks:
+    name: Checks (SPDX + AGI tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SPDX Header Check
+        run: |
+          fail=0
+          for f in $(find . -type f \( -name '*.c' -o -name '*.h' -o -name '*.sh' \) -not -path './.git/*'); do
+            if ! head -n 5 "$f" | grep -Fq "SPDX-License-Identifier: GPL-2.0-only"; then
+              echo "::error file=$f::Missing SPDX header"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libjansson-dev libcurl4-openssl-dev
+
+      - name: Run AGI tests
+        run: make -C agi/tests run
+
   build-linux-x86_64:
-    name: Build AGI binaries (linux-x86_64)
-    runs-on: ubuntu-latest
+    name: Build AGI release artifacts (linux-x86_64)
+    needs: checks
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -21,30 +47,46 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential libjansson-dev libcurl4-openssl-dev
 
-      - name: Build
+      - name: Build package
+        shell: bash
         run: |
-          mkdir -p dist
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          NAME="tele-aster-code-agi-${GITHUB_REF_NAME}-linux-x86_64"
+          mkdir -p "dist/${NAME}"
           gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
-            -o dist/opencode_select-linux-x86_64 \
+            -o "dist/${NAME}/opencode_select" \
             agi/opencode_select.c agi/opencode_select_lib.c \
             -ljansson -lcurl
           gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
-            -o dist/ip_normalize-linux-x86_64 \
+            -o "dist/${NAME}/ip_normalize" \
             agi/ip_normalize.c agi/opencode_select_lib.c \
             -ljansson -lcurl
-          chmod +x dist/*
-          cd dist && sha256sum * > SHA256SUMS-linux-x86_64.txt
+          chmod +x "dist/${NAME}/"*
+          cp LICENSE README.md "dist/${NAME}/"
+          cat > "dist/${NAME}/BUILD_INFO.txt" <<INFO
+          project=tele-aster-code
+          version=${VERSION}
+          tag=${GITHUB_REF_NAME}
+          os=linux
+          arch=x86_64
+          components=opencode_select,ip_normalize
+          INFO
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+          cd dist && sha256sum "${NAME}.tar.gz" > "SHA256SUMS-${GITHUB_REF_NAME}-linux-x86_64.txt"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: agi-linux-x86_64
-          path: dist/*
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS-*.txt
 
   publish:
     name: Publish GitHub Release
     needs: build-linux-x86_64
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +101,5 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            dist/opencode_select-linux-x86_64
-            dist/ip_normalize-linux-x86_64
-            dist/SHA256SUMS-linux-x86_64.txt
+            dist/*.tar.gz
+            dist/SHA256SUMS-*.txt
