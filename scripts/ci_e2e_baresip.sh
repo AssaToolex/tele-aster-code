@@ -39,25 +39,23 @@ type=transport
 protocol=udp
 bind=127.0.0.1:5060
 
-[1001]
+[baresip]
 type=endpoint
 context=from-internal
 disallow=all
 allow=ulaw,alaw
-auth=1001
-aors=1001
+aors=baresip
 direct_media=no
 dtmf_mode=rfc4733
 
-[1001]
-type=auth
-auth_type=userpass
-username=1001
-password=1001
-
-[1001]
+[baresip]
 type=aor
 max_contacts=5
+
+[baresip]
+type=identify
+endpoint=baresip
+match=127.0.0.1/32
 CONF
 
 cat >/etc/asterisk/modules.conf <<'MOD'
@@ -95,7 +93,7 @@ BS_MOD_PATH=$(find /usr/lib -type d -name modules -path '*baresip*' 2>/dev/null 
 BS_MOD_PATH="${BS_MOD_PATH:-/usr/lib/baresip/modules}"
 
 cat >/tmp/bs/accounts <<'ACC'
-<sip:1001@127.0.0.1>;auth_pass=1001;transport=udp;answermode=auto
+<sip:baresip@127.0.0.1>;transport=udp;answermode=auto
 ACC
 
 # language cases: lang|voice|text|target_ip
@@ -172,7 +170,7 @@ CFG
   write_dialplan "$ext" "$lang" "$attempt" "$target_ip"
 
   # place call (best-effort; baresip CLI/DTMF behavior varies by build)
-  timeout 25 baresip -f /tmp/bs -e "d${ext}@127.0.0.1" >/tmp/baresip_${base}.log 2>&1 || true
+  timeout 25 baresip -f /tmp/bs -e "d<sip:${ext}@127.0.0.1;transport=udp>" -v >/tmp/baresip_${base}.log 2>&1 || true
   sleep 1
   cp "/tmp/${base}_rx.wav" "$E2E_DIR/${base}_rx.wav" 2>/dev/null || true
   cp "/tmp/baresip_${base}.log" "$E2E_DIR/baresip_${base}.log" 2>/dev/null || true
@@ -240,7 +238,13 @@ if len(texts) == 0:
     print('WARN: ' + msg)
 PY
 asterisk -rx "core show channels verbose" > "$E2E_DIR/channels.txt" 2>/dev/null || true
+asterisk -rx "pjsip show endpoints" > "$E2E_DIR/pjsip-endpoints.txt" 2>/dev/null || true
+asterisk -rx "pjsip show contacts" > "$E2E_DIR/pjsip-contacts.txt" 2>/dev/null || true
 tail -n 200 /var/log/asterisk/messages.log > "$E2E_DIR/asterisk-messages.tail.log" 2>/dev/null || true
+echo "== BARESIP LOG TAILS =="
+for f in /tmp/baresip_*.log; do echo "--- $(basename "$f") ---"; tail -n 60 "$f" || true; done
+echo "== ASTERISK MESSAGES TAIL =="
+tail -n 120 /var/log/asterisk/messages.log 2>/dev/null || true
 
 kill $MOCK_PID || true
 asterisk -rx "core stop now" || true
