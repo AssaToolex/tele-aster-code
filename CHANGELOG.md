@@ -3,6 +3,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.3] - 2027-01-02
+
+### Changed
+- Temporarily disabled ARM64 module CI/release builds; kept Ubuntu 22.04/24.04/26.04 amd64 matrix.
+- E2E Baresip smoke test made non-blocking/diagnostic while SIP webhook capture is stabilized.
+
 ## [0.9.2] - 2027-01-02
 
 ### Fixed

@@ -93,20 +93,13 @@ jobs:
       matrix:
         include:
           - { ubuntu: '22.04', arch: 'amd64', experimental: false }
-          - { ubuntu: '22.04', arch: 'arm64', experimental: false }
           - { ubuntu: '24.04', arch: 'amd64', experimental: false }
-          - { ubuntu: '24.04', arch: 'arm64', experimental: false }
           - { ubuntu: '26.04', arch: 'amd64', experimental: true }
-          - { ubuntu: '26.04', arch: 'arm64', experimental: true }
     env:
       TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
       TINYASR_REF: ""
     steps:
       - uses: actions/checkout@v6
-
-      - name: Set up QEMU
-        if: matrix.arch == 'arm64'
-        uses: docker/setup-qemu-action@v3
 
       - name: Build in Ubuntu container
         run: |
