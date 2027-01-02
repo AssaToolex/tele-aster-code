@@ -27,6 +27,7 @@ echo "==> Building ${OUT_SO}"
 gcc -O2 -fPIC -shared -Wall -Wextra -Wno-unused-parameter \
     -I/usr/include -Iapp -Iagi -I"$TINYASR_DIR/include" \
     -DAST_MODULE_SELF_SYM=__internal_app_asr_tiny_self \
+    -DAST_MODULE=\"app_asr_tiny\" \
     -o "$OUT_SO" \
     app/app_asr_tiny.c app/webhook.c agi/asr_tiny_lib.c \
     -L"$TINYASR_DIR/target/release" \
