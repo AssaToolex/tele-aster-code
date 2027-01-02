@@ -14,7 +14,7 @@ jobs:
     name: Checks (SPDX + AGI tests)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: SPDX Header Check
         run: |
@@ -40,7 +40,7 @@ jobs:
     needs: checks
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install dependencies
         run: |
@@ -76,7 +76,7 @@ jobs:
           cd dist && sha256sum "${NAME}.tar.gz" > "SHA256SUMS-agi-${GITHUB_REF_NAME}-linux-x86_64.txt"
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: agi-linux-x86_64
           path: |
@@ -102,7 +102,7 @@ jobs:
       TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
       TINYASR_REF: ""
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Set up QEMU
         if: matrix.arch == 'arm64'
@@ -174,7 +174,7 @@ jobs:
 
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: module-ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }}
           path: |
@@ -187,10 +187,10 @@ jobs:
     needs: [build-agi-linux-x86_64, build-module]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: dist
 
