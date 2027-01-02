@@ -117,7 +117,7 @@ jobs:
               apt-get install -y --no-install-recommends software-properties-common ca-certificates curl gnupg
               add-apt-repository -y universe || true
               apt-get update
-              apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
+              apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk asterisk-dev git file
               curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
               . "${CARGO_HOME:-$HOME/.cargo}/env"
               rustc --version
@@ -133,6 +133,26 @@ jobs:
               cp /cargo-target/release/libtinyasr.a dist/
               cp /tmp/tinyasr/include/tinyasr.h dist/
               apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
+
+              echo "==> Smoke test: load module in Asterisk"
+              mkdir -p /tmp/models
+              gzip -dc /tmp/tinyasr/models/en-ru-uk.tzf.gz > /tmp/models/en-ru-uk.tzf
+              gzip -dc /tmp/tinyasr/models/silero_vad.onnx.gz > /tmp/models/silero_vad.onnx
+              MODDIR=$(asterisk -rx "core show settings" 2>/dev/null | awk -F': ' '/Module directory/{print $2; exit}')
+              MODDIR="${MODDIR:-/usr/lib/asterisk/modules}"
+              cp dist/app_asr_tiny.so "$MODDIR/app_asr_tiny.so"
+              export TINYASR_ASR_PATH=/tmp/models/en-ru-uk.tzf
+              export TINYASR_VAD_PATH=/tmp/models/silero_vad.onnx
+              (asterisk -rx "core stop now" || true) >/dev/null 2>&1 || true
+              asterisk -U root -G root || true
+              for i in $(seq 1 30); do asterisk -rx "core show version" >/dev/null 2>&1 && break; sleep 1; done
+              asterisk -rx "core show version"
+              asterisk -rx "module load app_asr_tiny"
+              asterisk -rx "module show like asrtiny" | tee /work/dist/module-load.txt
+              grep -q "app_asr_tiny" /work/dist/module-load.txt
+              asterisk -rx "module unload app_asr_tiny" || true
+              asterisk -rx "core stop now" || true
+
               chmod -R a+rwX dist
             '
           status=$?

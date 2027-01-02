@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.2] - 2027-01-02
+
+### Added
+- Real Asterisk module-load smoke test in GitHub Actions CI (loads `app_asr_tiny` with real TinyASR models).
+
 ## [0.8.1] - 2027-01-02
 
 ### Changed
