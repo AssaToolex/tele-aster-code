@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
 #include "test_doubles.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
