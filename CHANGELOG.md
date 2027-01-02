@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.3] - 2027-01-02
+
+### Fixed
+- Fixed shell quoting in CI Asterisk smoke-test command.
+
 ## [0.8.2] - 2027-01-02
 
 ### Added
