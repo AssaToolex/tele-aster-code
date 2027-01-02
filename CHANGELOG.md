@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.4] - 2027-01-02
+
+### Fixed
+- Release bump including CI smoke-test quoting fix.
+
 ## [0.8.3] - 2027-01-02
 
 ### Fixed
