@@ -3,7 +3,24 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.1.0] - Unreleased
+## [0.8.0] - 2027-01-02
+
+### Added
+- System Asterisk build path (`scripts/build_tiny_system.sh`) for `asterisk-dev` / `/usr/include/asterisk`.
+- CI module build jobs for Ubuntu 22.04/24.04/26.04 (amd64/arm64) with TinyASR C API build.
+- Release packaging for AGI helper binaries (`tar.gz` + SHA256SUMS) on tag `v*`.
+- Expanded AGI unit/property test coverage.
+
+### Changed
+- Release/CI workflows hardened (checks before release, fixed Ubuntu runner image, module build artifacts).
+- Module build adapted for out-of-tree compilation against system Asterisk headers and current TinyASR C API.
+
+### Fixed
+- Missing `<stdio.h>` in AGI tests.
+- Cargo env resolution in CI container builds (`CARGO_HOME`).
+- Asterisk module build compatibility (`AST_MODULE` define, `ast_free`, TinyASR session API wrapper).
+
+## [0.1.0] - 2027-01-01
 
 ### Added
 - Asterisk on-device ASR module (`app/app_asr_tiny.c`) using TinyASR.
