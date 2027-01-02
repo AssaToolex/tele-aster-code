@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.2] - 2027-01-02
+
+### Fixed
+- Fixed AGI IP-selection CI smoke script (relative paths + AGI response input for opencode_select).
+
 ## [0.9.1] - 2027-01-02
 
 ### Added
