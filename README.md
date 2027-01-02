@@ -44,7 +44,7 @@ sudo apt-get install -y asterisk asterisk-dev
 
 # 3. Configure models (required before loading module)
 export TINYASR_ASR_PATH=/opt/models/ru.tzf
-export TINYASR_VAD_PATH=/opt/models/silero_vad.tzf
+export TINYASR_VAD_PATH=/opt/models/silero_vad.onnx
 
 # 4. Load module
 asterisk -rx "module load app_asr_tiny"
@@ -67,18 +67,18 @@ make -C agi/tests run
 
 ## CI / Releases
 
-- **GitHub Actions** (`.github/workflows/ci.yml`): SPDX check, AGI tests, AGI binaries build, Asterisk module build matrix (Ubuntu 22.04/24.04/26.04 × amd64/arm64, distro `asterisk-dev`), real Asterisk module-load smoke test, AGI IP-selection smoke test (mock OpenCode on `127.0.0.1`/`127.0.0.2`), and E2E Baresip + mock webhook smoke test.
-- **GitLab CI**: equivalent base pipeline (`.gitlab-ci.yml`).
+- **GitHub Actions** (`.github/workflows/ci.yml`): SPDX check, AGI tests, AGI binaries build, Asterisk module build matrix (Ubuntu 22.04/24.04/26.04 × amd64/arm64, distro `asterisk-dev`), real Asterisk module-load smoke test (with real TinyASR models), AGI IP-selection smoke test (mock OpenCode on `127.0.0.1`/`127.0.0.2`), and E2E Baresip + mock webhook smoke test.
+- **GitLab CI**: base pipeline (`.gitlab-ci.yml`) for SPDX/AGI tests/builds and module build matrix (release artifacts job on tags). GitHub/GitLab can share CI logic via `scripts/ci_*.sh`.
 - **Release (tag `v*`)**: runs checks, then builds and publishes AGI helper binaries and Asterisk module packages (`app_asr_tiny.so`, per Ubuntu/arch) as `tar.gz` + SHA256 checksums.
   - GitHub: `.github/workflows/release.yml` (GitHub Release assets)
   - GitLab: `release-artifacts` job (tag artifacts)
-- **E2E artifacts**: wav/text/webhook outputs are uploaded as CI artifacts (retention 60 days).
+- **E2E artifacts** (60 days): per-case WAVs (16k/8k + Baresip RX WAV), expected/recognized texts, webhook JSONL, logs (`scripts/ci_e2e_baresip.sh`).
 - Versioning: `VERSION` + `CHANGELOG.md` (see [docs/RELEASING.md](docs/RELEASING.md))
 
 ```bash
 # create a release tag
-git tag v0.9.1
-git push origin v0.9.1
+git tag v0.9.2
+git push origin v0.9.2
 ```
 
 > Note: CI releases also publish prebuilt `app_asr_tiny.so` packages for Ubuntu 22.04/24.04/26.04 (amd64/arm64), built against distro `asterisk-dev`. You can still build locally via `scripts/build_tiny_system.sh` or `scripts/build_tiny.sh`.

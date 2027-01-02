@@ -23,6 +23,9 @@ trap collect_artifacts EXIT
 
 apt-get update
 apt-get install -y --no-install-recommends \
+  asterisk asterisk-core-sounds-en asterisk-core-sounds-en-gsm \
+  baresip ffmpeg espeak-ng python3 ca-certificates curl || \
+apt-get install -y --no-install-recommends \
   asterisk baresip ffmpeg espeak-ng python3 ca-certificates curl
 
 # mock webhook
@@ -79,25 +82,45 @@ asterisk -rx "module show like asrtiny" | tee "$E2E_DIR/module-load.txt"
 grep -q app_asr_tiny "$E2E_DIR/module-load.txt"
 
 # baresip base config
+BS_MOD_PATH=$(find /usr/lib -type d -name modules -path '*baresip*' 2>/dev/null | head -n1 || true)
+BS_MOD_PATH="${BS_MOD_PATH:-/usr/lib/baresip/modules}"
+
 cat >/tmp/bs/accounts <<'ACC'
 <sip:1001@127.0.0.1>;auth_pass=1001;transport=udp;answermode=auto
 ACC
 
-# language cases: lang|voice|text
+# language cases: lang|voice|text|target_ip
 CASES=(
-  "en|en-us+m3|hello hello this is a test call"
-  "ru|ru+m3|привет привет это тестовый звонок"
-  "uk|uk+m3|привіт привіт це тестовий дзвінок"
+  "en|en-us+m3|hello hello this is a test call|127.0.0.1"
+  "ru|ru+m3|привет привет это тестовый звонок|127.0.0.2"
+  "uk|uk+m3|привіт привіт це тестовий дзвінок|127.0.0.1"
 )
 ATTEMPTS=2
 
 write_dialplan() {
-  local ext="$1" lang="$2" attempt="$3"
+  local ext="$1" lang="$2" attempt="$3" target_ip="$4"
+  local o1 o2 o3 o4
+  IFS='.' read -r o1 o2 o3 o4 <<<"$target_ip"
   cat >/etc/asterisk/extensions.conf <<DIAL
 [from-internal]
-exten => ${ext},1,NoOp(ASR E2E ${lang} attempt ${attempt})
+exten => ${ext},1,NoOp(ASR E2E ${lang} attempt ${attempt} target ${target_ip})
  same => n,Answer()
- same => n,Set(WH_URL=http://127.0.0.1:${MOCK_PORT}/webhook?lang=${lang}&attempt=${attempt}&text=\${URLENCODE(\${ASR_TEXT})}&turn=\${ASR_TURN})
+ same => n,Set(CHANNEL(language)=${lang})
+ same => n,Set(CHANNEL(accountcode)=${lang}-${attempt})
+ same => n,Set(ASRTINY_LANG=${lang})
+ same => n,Set(TARGET_IP=${target_ip})
+ same => n,NoOp(Target IP ${target_ip})
+ same => n,Set(CHANNEL(language)=en)
+ same => n,SayNumber(${o1})
+ same => n,Wait(0.2)
+ same => n,SayNumber(${o2})
+ same => n,Wait(0.2)
+ same => n,SayNumber(${o3})
+ same => n,Wait(0.2)
+ same => n,SayNumber(${o4})
+ same => n,Set(CHANNEL(language)=${lang})
+ same => n,Wait(0.3)
+ same => n,Set(WH_URL=http://127.0.0.1:${MOCK_PORT}/webhook?lang=${lang}&attempt=${attempt}&target=${target_ip}&text=\${URLENCODE(\${ASR_TEXT})}&turn=\${ASR_TURN})
  same => n,ASRTiny(30,0,\${WH_URL},)
  same => n,NoOp(TEXT=\${ASR_TEXT})
  same => n,NoOp(ALL=\${ASR_TEXT_ALL})
@@ -107,43 +130,54 @@ DIAL
 }
 
 run_case() {
-  local ext="$1" lang="$2" voice="$3" text="$4" attempt="$5"
+  local ext="$1" lang="$2" voice="$3" text="$4" target_ip="$5" attempt="$6"
   local base="${lang}_attempt${attempt}"
   printf '%s\n' "$text" > "$E2E_DIR/${base}.expected.txt"
+  printf '%s\n' "$target_ip" > "$E2E_DIR/${base}.target_ip.txt"
 
   espeak-ng -v"$voice" -s150 "$text" -w "/tmp/${base}_16k.wav"
   ffmpeg -y -i "/tmp/${base}_16k.wav" -ac 1 -ar 8000 -c:a pcm_s16le "/tmp/${base}_8k.wav" >/tmp/ffmpeg_${base}.log 2>&1
   cp "/tmp/${base}_16k.wav" "$E2E_DIR/${base}_16k.wav" || true
   cp "/tmp/${base}_8k.wav" "$E2E_DIR/${base}_8k.wav" || true
 
+  local player_mod="aufile"
+  local player_spec="aufile,/tmp/${base}_rx.wav"
+  if [ -f /usr/lib/baresip/modules/sndfile.so ] || [ -f /usr/lib/x86_64-linux-gnu/baresip/modules/sndfile.so ]; then
+    player_mod="sndfile"
+    player_spec="sndfile,/tmp/${base}_rx.wav"
+  fi
   cat >/tmp/bs/config <<CFG
-module_path             /usr/lib/baresip/modules
+module_path             ${BS_MOD_PATH}
 module                  stdio.so
 module                  g711.so
 module                  auconv.so
 module                  auresamp.so
 module                  aufile.so
+module                  ${player_mod}.so
 module                  portaudio.so
 module                  auloop.so
 module                  nullaudio.so
-audio_player            aufile,/tmp/${base}_8k.wav
 audio_source            aufile,/tmp/${base}_8k.wav
-audio_alert             aufile,/tmp/${base}_8k.wav
+audio_player            ${player_spec}
+audio_alert             nullaudio,nil
 CFG
 
-  write_dialplan "$ext" "$lang" "$attempt"
+  write_dialplan "$ext" "$lang" "$attempt" "$target_ip"
 
   # place call; attempt DTMF '*' (best-effort, baresip command support may vary)
   timeout 60 baresip -f /tmp/bs -e "d${ext}@127.0.0.1" -e "/ausrc aufile,/tmp/${base}_8k.wav" -e "/sndcode *" >/tmp/baresip_${base}.log 2>&1 || true
-  sleep 5
+  sleep 2
+  cp "/tmp/${base}_rx.wav" "$E2E_DIR/${base}_rx.wav" 2>/dev/null || true
+  cp "/tmp/baresip_${base}.log" "$E2E_DIR/baresip_${base}.log" 2>/dev/null || true
+  sleep 3
 }
 
 ext=7500
 for case in "${CASES[@]}"; do
-  IFS='|' read -r lang voice text <<<"$case"
+  IFS='|' read -r lang voice text target_ip <<<"$case"
   for attempt in $(seq 1 "$ATTEMPTS"); do
     ext=$((ext+1))
-    run_case "$ext" "$lang" "$voice" "$text" "$attempt"
+    run_case "$ext" "$lang" "$voice" "$text" "$target_ip" "$attempt"
   done
 done
 
@@ -166,7 +200,6 @@ for r in rows:
         continue
     if 'text' in obj and 'turn' in obj:
         texts.append(obj)
-        key=(obj.get('lang') if False else None)
 # parse lang/attempt from path
 for r in rows:
     path=r.get('path','')
@@ -175,7 +208,6 @@ for r in rows:
         obj=json.loads(body)
     except Exception:
         continue
-    # path like /webhook?lang=en&attempt=1&...
     if 'lang=' in path and 'attempt=' in path:
         import urllib.parse as up
         q=up.parse_qs(up.urlparse(path).query)

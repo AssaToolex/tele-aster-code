@@ -398,7 +398,7 @@ sudo apt-get install -y asterisk asterisk-dev
 2. **Задать переменные окружения для моделей (обязательно)**
    - Модуль читает при загрузке:
      - `TINYASR_ASR_PATH=/opt/tinyasr/models/<model>.tzf`
-     - `TINYASR_VAD_PATH=/opt/tinyasr/models/silero_vad.tzf`
+     - `TINYASR_VAD_PATH=/opt/tinyasr/models/silero_vad.onnx`
    - Если переменные не заданы или файлы недоступны, `module load app_asr_tiny` завершится ошибкой (`load declined`).
    - Для systemd (рекомендуется):
      ```bash
@@ -408,7 +408,7 @@ sudo apt-get install -y asterisk asterisk-dev
      ```ini
      [Service]
      Environment="TINYASR_ASR_PATH=/opt/tinyasr/models/ru.tzf"
-     Environment="TINYASR_VAD_PATH=/opt/tinyasr/models/silero_vad.tzf"
+     Environment="TINYASR_VAD_PATH=/opt/tinyasr/models/silero_vad.onnx"
      ```
      Затем:
      ```bash
