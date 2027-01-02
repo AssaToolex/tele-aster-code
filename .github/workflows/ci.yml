@@ -166,3 +166,64 @@ jobs:
         with:
           name: app_asr_tiny-ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }}
           path: dist/*
+
+  e2e-baresip:
+    name: E2E (Asterisk + Baresip + mock webhook)
+    runs-on: ubuntu-24.04
+    env:
+      TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
+      TINYASR_REF: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare cargo cache dirs
+        run: mkdir -p .cache/cargo/registry .cache/cargo/git .cache/tinyasr-target
+
+      - name: Cache cargo/tinyasr build
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/cargo/registry
+            .cache/cargo/git
+            .cache/tinyasr-target
+          key: ${{ runner.os }}-amd64-ubuntu-24.04-tinyasr-e2e-${{ env.TINYASR_REF }}-${{ hashFiles('scripts/build_module_ci.sh', 'scripts/ci_e2e_baresip.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-amd64-ubuntu-24.04-tinyasr-
+
+      - name: Build module and run E2E
+        run: |
+          mkdir -p dist
+          docker run --rm --platform linux/amd64 \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -e TINYASR_REPO="$TINYASR_REPO" \
+            -e TINYASR_REF="$TINYASR_REF" \
+            -e CARGO_HOME=/cargo \
+            -e CARGO_TARGET_DIR=/cargo-target \
+            -v "$PWD:/work" -w /work \
+            -v "$PWD/.cache/cargo:/cargo" \
+            -v "$PWD/.cache/tinyasr-target:/cargo-target" \
+            ubuntu:24.04 bash -lc '
+              set -euxo pipefail
+              apt-get update
+              apt-get install -y --no-install-recommends software-properties-common ca-certificates curl gnupg
+              add-apt-repository -y universe || true
+              apt-get update
+              apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk asterisk-dev git file
+              curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+              . "${CARGO_HOME:-$HOME/.cargo}/env"
+              rm -rf /tmp/tinyasr
+              git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
+              cd /tmp/tinyasr && cargo build --release --features c-api
+              mkdir -p /tmp/tinyasr/target/release
+              cp /cargo-target/release/libtinyasr.a /tmp/tinyasr/target/release/libtinyasr.a
+              cd /work
+              OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
+              mkdir -p /tmp/models
+              gzip -dc /tmp/tinyasr/models/en-ru-uk.tzf.gz > /tmp/models/en-ru-uk.tzf
+              gzip -dc /tmp/tinyasr/models/silero_vad.onnx.gz > /tmp/models/silero_vad.onnx
+              export TINYASR_ASR_PATH=/tmp/models/en-ru-uk.tzf
+              export TINYASR_VAD_PATH=/tmp/models/silero_vad.onnx
+              export ASR_MODULE_SO=/work/dist/app_asr_tiny.so
+              bash /work/scripts/ci_e2e_baresip.sh
+            '
+

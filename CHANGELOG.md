@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.6] - 2027-01-02
+
+### Added
+- E2E CI smoke test with Asterisk + Baresip + mock webhook server (recognition result capture).
+
 ## [0.8.5] - 2027-01-02
 
 ### Fixed
