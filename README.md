@@ -64,7 +64,7 @@ make -C agi/tests run
 
 ## CI / Releases
 
-- **GitHub Actions**: SPDX check, AGI tests, AGI binaries build, Asterisk module build (`.github/workflows/ci.yml`).
+- **GitHub Actions**: SPDX check, AGI tests, AGI binaries build, Asterisk module build matrix (Ubuntu 22.04/24.04/26.04, distro `asterisk-dev`) (`.github/workflows/ci.yml`).
 - **GitLab CI**: equivalent pipeline (`.gitlab-ci.yml`).
 - **Release (tag `v*`)**: runs checks, then builds and publishes AGI helper binaries (`opencode_select`, `ip_normalize`) as a `tar.gz` + SHA256 checksums.
   - GitHub: `.github/workflows/release.yml` (GitHub Release assets)
