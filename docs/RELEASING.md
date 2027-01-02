@@ -35,8 +35,8 @@ Workflow: `.github/workflows/release.yml`
 On tag push (`v*`), GitHub Actions:
 1. runs checks (SPDX + AGI tests)
 2. builds AGI helper binaries (`opencode_select`, `ip_normalize`) on `ubuntu-24.04` (linux-x86_64)
-3. packages `tele-aster-code-agi-<tag>-linux-x86_64.tar.gz`
-4. generates `SHA256SUMS-<tag>-linux-x86_64.txt`
+3. builds Asterisk module (`app_asr_tiny.so`) for Ubuntu 22.04/24.04/26.04 × amd64/arm64 against distro `asterisk-dev`
+4. packages tarballs + SHA256SUMS for AGI and each module target
 5. publishes a GitHub Release with artifacts and generated release notes
 
 Example:
@@ -52,14 +52,14 @@ git push origin v0.1.0
 
 ## Scope / Ограничения
 
-CI release artifacts include **AGI helper binaries only** (linux-x86_64, dynamically linked against system glibc/libjansson/libcurl).
+CI release artifacts include:
+- **AGI helper binaries** (linux-x86_64, dynamically linked against system glibc/libjansson/libcurl).
+- **Asterisk module packages** (`app_asr_tiny.so`) for Ubuntu 22.04/24.04/26.04 × amd64/arm64, built against distro `asterisk-dev`.
 
-The Asterisk module (`app_asr_tiny.c`) is built on the target system with:
+The Asterisk module can also be built on the target system:
 
 ```bash
 ./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr
 # or
 ./scripts/build_tiny_system.sh /opt/tinyasr
 ```
-
-Reason: module build requires Asterisk source/headers and TinyASR (`libtinyasr.a`, `tinyasr.h`).

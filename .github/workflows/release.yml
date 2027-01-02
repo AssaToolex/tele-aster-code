@@ -35,7 +35,7 @@ jobs:
       - name: Run AGI tests
         run: make -C agi/tests run
 
-  build-linux-x86_64:
+  build-agi-linux-x86_64:
     name: Build AGI release artifacts (linux-x86_64)
     needs: checks
     runs-on: ubuntu-24.04
@@ -73,7 +73,7 @@ jobs:
           components=opencode_select,ip_normalize
           INFO
           tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
-          cd dist && sha256sum "${NAME}.tar.gz" > "SHA256SUMS-${GITHUB_REF_NAME}-linux-x86_64.txt"
+          cd dist && sha256sum "${NAME}.tar.gz" > "SHA256SUMS-agi-${GITHUB_REF_NAME}-linux-x86_64.txt"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -83,9 +83,108 @@ jobs:
             dist/*.tar.gz
             dist/SHA256SUMS-*.txt
 
+  build-module:
+    name: Build Asterisk module (ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }})
+    needs: checks
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ubuntu: '22.04', arch: 'amd64', experimental: false }
+          - { ubuntu: '22.04', arch: 'arm64', experimental: false }
+          - { ubuntu: '24.04', arch: 'amd64', experimental: false }
+          - { ubuntu: '24.04', arch: 'arm64', experimental: false }
+          - { ubuntu: '26.04', arch: 'amd64', experimental: true }
+          - { ubuntu: '26.04', arch: 'arm64', experimental: true }
+    env:
+      TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
+      TINYASR_REF: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        if: matrix.arch == 'arm64'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Build in Ubuntu container
+        run: |
+          mkdir -p dist
+          set +e
+          docker run --rm --platform linux/${{ matrix.arch }} \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -e TINYASR_REPO="$TINYASR_REPO" \
+            -e TINYASR_REF="$TINYASR_REF" \
+            -e CARGO_HOME=/cargo \
+            -e CARGO_TARGET_DIR=/cargo-target \
+            -v "$PWD:/work" -w /work \
+            ubuntu:${{ matrix.ubuntu }} bash -lc '
+              set -euxo pipefail
+              exec > >(tee /work/dist/build.log) 2>&1
+              apt-get update
+              apt-get install -y --no-install-recommends software-properties-common ca-certificates curl gnupg
+              add-apt-repository -y universe || true
+              apt-get update
+              apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
+              curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+              . "${CARGO_HOME:-$HOME/.cargo}/env"
+              rustc --version
+              cargo --version
+              rm -rf /tmp/tinyasr
+              git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
+              if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr fetch --depth 1 origin "$TINYASR_REF" && git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
+              cd /tmp/tinyasr && cargo build --release --features c-api
+              mkdir -p /tmp/tinyasr/target/release
+              cp /cargo-target/release/libtinyasr.a /tmp/tinyasr/target/release/libtinyasr.a
+              cd /work
+              OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
+              cp /cargo-target/release/libtinyasr.a dist/
+              cp /tmp/tinyasr/include/tinyasr.h dist/
+              apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
+              chmod -R a+rwX dist
+            '
+          status=$?
+          echo "docker exit status: $status"
+          exit $status
+
+      - name: Package module artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          NAME="tele-aster-code-module-${GITHUB_REF_NAME}-ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }}"
+          mkdir -p "pkg/${NAME}"
+          cp dist/app_asr_tiny.so "pkg/${NAME}/"
+          cp dist/libtinyasr.a "pkg/${NAME}/" || true
+          cp dist/tinyasr.h "pkg/${NAME}/" || true
+          cp dist/asterisk-dev-version.txt "pkg/${NAME}/" || true
+          cp LICENSE README.md "pkg/${NAME}/"
+          cat > "pkg/${NAME}/BUILD_INFO.txt" <<INFO
+          project=tele-aster-code
+          version=${VERSION}
+          tag=${GITHUB_REF_NAME}
+          os=ubuntu-${{ matrix.ubuntu }}
+          arch=${{ matrix.arch }}
+          components=app_asr_tiny.so,libtinyasr.a,tinyasr.h
+          asterisk_headers=asterisk-dev (distro)
+          INFO
+          tar -C pkg -czf "pkg/${NAME}.tar.gz" "${NAME}"
+          cd pkg && sha256sum "${NAME}.tar.gz" > "SHA256SUMS-module-${GITHUB_REF_NAME}-ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }}.txt"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }}
+          path: |
+            pkg/*.tar.gz
+            pkg/SHA256SUMS-*.txt
+            dist/build.log
+
   publish:
     name: Publish GitHub Release
-    needs: build-linux-x86_64
+    needs: [build-agi-linux-x86_64, build-module]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -93,13 +192,18 @@ jobs:
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          name: agi-linux-x86_64
           path: dist
+
+      - name: Collect release files
+        run: |
+          mkdir -p release
+          find dist -type f \( -name '*.tar.gz' -o -name 'SHA256SUMS-*.txt' \) -exec cp {} release/ \;
+          ls -la release
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
-            dist/*.tar.gz
-            dist/SHA256SUMS-*.txt
+            release/*.tar.gz
+            release/SHA256SUMS-*.txt

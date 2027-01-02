@@ -97,9 +97,19 @@ module-build:
           OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
           apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
           chmod -R a+rwX dist
+          if [ -n "${CI_COMMIT_TAG:-}" ]; then
+            NAME="tele-aster-code-module-${CI_COMMIT_TAG}-ubuntu-${UBUNTU_VERSION}-${ARCH}"
+            mkdir -p "pkg/${NAME}"
+            cp dist/app_asr_tiny.so dist/libtinyasr.a dist/tinyasr.h dist/asterisk-dev-version.txt "pkg/${NAME}/" || true
+            cp LICENSE README.md "pkg/${NAME}/"
+            tar -C pkg -czf "pkg/${NAME}.tar.gz" "${NAME}"
+            sha256sum "pkg/${NAME}.tar.gz" > "pkg/SHA256SUMS-module-${CI_COMMIT_TAG}-ubuntu-${UBUNTU_VERSION}-${ARCH}.txt"
+          fi
         '
   artifacts:
     name: "app_asr_tiny-ubuntu-${UBUNTU_VERSION}-${ARCH}"
     paths:
       - dist/*
+      - pkg/*.tar.gz
+      - pkg/SHA256SUMS-*.txt
     expire_in: 1 week
