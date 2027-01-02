@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.9] - 2027-01-02
+
+### Added
+- AGI IP target selection smoke test in CI (mock OpenCode HTTP on 127.0.0.1/127.0.0.2) with artifacts.
+
 ## [0.8.8] - 2027-01-02
 
 ### Changed

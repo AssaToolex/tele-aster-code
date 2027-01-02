@@ -236,3 +236,38 @@ jobs:
           path: |
             dist/e2e/*
 
+  agi-ip-selection-smoke:
+    name: AGI IP selection smoke (127.0.0.1/127.0.0.2)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libjansson-dev libcurl4-openssl-dev python3 iproute2
+
+      - name: Build AGI binaries
+        run: |
+          gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
+            -o agi/opencode_select agi/opencode_select.c agi/opencode_select_lib.c \
+            -ljansson -lcurl
+          gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
+            -o agi/ip_normalize agi/ip_normalize.c agi/opencode_select_lib.c \
+            -ljansson -lcurl
+
+      - name: Run IP target selection smoke test
+        run: |
+          sudo ip addr add 127.0.0.2/8 dev lo || true
+          mkdir -p dist/agi-ip
+          OUT_DIR=dist/agi-ip bash scripts/ci_agi_ip_selection.sh
+
+      - name: Upload AGI IP smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-ip-selection-artifacts
+          retention-days: 60
+          path: |
+            dist/agi-ip/*
+
