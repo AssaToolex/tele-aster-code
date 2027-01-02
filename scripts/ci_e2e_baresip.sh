@@ -2,22 +2,24 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euxo pipefail
 
-# Minimal E2E: baresip calls Asterisk/ASRTiny, mock webhook receives recognized text.
+# E2E: baresip calls Asterisk/ASRTiny, mock webhook receives recognized text.
 # Expected env: TINYASR_ASR_PATH, TINYASR_VAD_PATH, ASR_MODULE_SO
-
-mkdir -p /work/dist/e2e || true
-collect_artifacts() {
-  cp /tmp/test16.wav /work/dist/e2e/test16.wav 2>/dev/null || true
-  cp /tmp/test8k.wav /work/dist/e2e/test8k.wav 2>/dev/null || true
-  cp /tmp/webhooks.jsonl /work/dist/e2e/webhooks.jsonl 2>/dev/null || true
-  cp /tmp/mock.log /work/dist/e2e/mock.log 2>/dev/null || true
-  cp /tmp/asterisk.log /work/dist/e2e/asterisk.log 2>/dev/null || true
-}
-trap collect_artifacts EXIT
 
 ASR_MODULE_SO="${ASR_MODULE_SO:-/work/dist/app_asr_tiny.so}"
 MOCK_PORT="${MOCK_PORT:-8089}"
 WEBHOOK_OUT="${WEBHOOK_OUT:-/tmp/webhooks.jsonl}"
+E2E_DIR="/work/dist/e2e"
+
+mkdir -p "$E2E_DIR" /tmp/bs
+collect_artifacts() {
+  cp "$WEBHOOK_OUT" "$E2E_DIR/webhooks.jsonl" 2>/dev/null || true
+  cp /tmp/mock.log "$E2E_DIR/mock.log" 2>/dev/null || true
+  cp /tmp/asterisk.log "$E2E_DIR/asterisk.log" 2>/dev/null || true
+  cp /tmp/baresip*.log "$E2E_DIR/" 2>/dev/null || true
+  asterisk -rx "pjsip show endpoints" > "$E2E_DIR/pjsip-endpoints.txt" 2>/dev/null || true
+  asterisk -rx "module show like asrtiny" > "$E2E_DIR/module.txt" 2>/dev/null || true
+}
+trap collect_artifacts EXIT
 
 apt-get update
 apt-get install -y --no-install-recommends \
@@ -55,17 +57,6 @@ type=aor
 max_contacts=5
 CONF
 
-cat >/etc/asterisk/extensions.conf <<'DIAL'
-[from-internal]
-exten => 7499,1,NoOp(ASR E2E)
- same => n,Answer()
- same => n,Set(WH_URL=http://127.0.0.1:8089/webhook?text=${URLENCODE(${ASR_TEXT})}&turn=${ASR_TURN})
- same => n,ASRTiny(30,0,${WH_URL},)
- same => n,NoOp(TEXT=${ASR_TEXT})
- same => n,NoOp(ALL=${ASR_TEXT_ALL})
- same => n,Hangup()
-DIAL
-
 cat >/etc/asterisk/modules.conf <<'MOD'
 [modules]
 autoload=yes
@@ -84,23 +75,48 @@ asterisk -U root -G root
 for i in $(seq 1 30); do asterisk -rx "core show version" >/dev/null 2>&1 && break; sleep 1; done
 asterisk -rx "core show version"
 asterisk -rx "module load app_asr_tiny"
-asterisk -rx "module show like asrtiny" | tee /tmp/module-load.txt
-grep -q app_asr_tiny /tmp/module-load.txt
+asterisk -rx "module show like asrtiny" | tee "$E2E_DIR/module-load.txt"
+grep -q app_asr_tiny "$E2E_DIR/module-load.txt"
 
-# generate test speech audio
-mkdir -p /tmp/bs /work/dist/e2e
-espeak-ng -ven-us+m3 -s150 "hello hello this is a test call" -w /tmp/test16.wav
-ffmpeg -y -i /tmp/test16.wav -ac 1 -ar 8000 -c:a pcm_s16le /tmp/test8k.wav
-cp /tmp/test16.wav /work/dist/e2e/test16.wav || true
-cp /tmp/test8k.wav /work/dist/e2e/test8k.wav || true
-printf '%s
-' "hello hello this is a test call" > /work/dist/e2e/expected_text.txt
-
-# baresip config
+# baresip base config
 cat >/tmp/bs/accounts <<'ACC'
 <sip:1001@127.0.0.1>;auth_pass=1001;transport=udp;answermode=auto
 ACC
-cat >/tmp/bs/config <<'CFG'
+
+# language cases: lang|voice|text
+CASES=(
+  "en|en-us+m3|hello hello this is a test call"
+  "ru|ru+m3|привет привет это тестовый звонок"
+  "uk|uk+m3|привіт привіт це тестовий дзвінок"
+)
+ATTEMPTS=2
+
+write_dialplan() {
+  local ext="$1" lang="$2" attempt="$3"
+  cat >/etc/asterisk/extensions.conf <<DIAL
+[from-internal]
+exten => ${ext},1,NoOp(ASR E2E ${lang} attempt ${attempt})
+ same => n,Answer()
+ same => n,Set(WH_URL=http://127.0.0.1:${MOCK_PORT}/webhook?lang=${lang}&attempt=${attempt}&text=\${URLENCODE(\${ASR_TEXT})}&turn=\${ASR_TURN})
+ same => n,ASRTiny(30,0,\${WH_URL},)
+ same => n,NoOp(TEXT=\${ASR_TEXT})
+ same => n,NoOp(ALL=\${ASR_TEXT_ALL})
+ same => n,Hangup()
+DIAL
+  asterisk -rx "dialplan reload" >/dev/null
+}
+
+run_case() {
+  local ext="$1" lang="$2" voice="$3" text="$4" attempt="$5"
+  local base="${lang}_attempt${attempt}"
+  printf '%s\n' "$text" > "$E2E_DIR/${base}.expected.txt"
+
+  espeak-ng -v"$voice" -s150 "$text" -w "/tmp/${base}_16k.wav"
+  ffmpeg -y -i "/tmp/${base}_16k.wav" -ac 1 -ar 8000 -c:a pcm_s16le "/tmp/${base}_8k.wav" >/tmp/ffmpeg_${base}.log 2>&1
+  cp "/tmp/${base}_16k.wav" "$E2E_DIR/${base}_16k.wav" || true
+  cp "/tmp/${base}_8k.wav" "$E2E_DIR/${base}_8k.wav" || true
+
+  cat >/tmp/bs/config <<CFG
 module_path             /usr/lib/baresip/modules
 module                  stdio.so
 module                  g711.so
@@ -110,38 +126,38 @@ module                  aufile.so
 module                  portaudio.so
 module                  auloop.so
 module                  nullaudio.so
-audio_player            aufile,/tmp/test8k.wav
-audio_source            aufile,/tmp/test8k.wav
-audio_alert             aufile,/tmp/test8k.wav
+audio_player            aufile,/tmp/${base}_8k.wav
+audio_source            aufile,/tmp/${base}_8k.wav
+audio_alert             aufile,/tmp/${base}_8k.wav
 CFG
 
-# place call (best effort flags; baresip versions differ)
-# send DTMF '*' after dialing to exercise ASRTiny star-interrupt path (best effort)
-timeout 60 baresip -f /tmp/bs -e "d7499@127.0.0.1" -e "/ausrc aufile,/tmp/test8k.wav" -e "/sndcode *" || true
+  write_dialplan "$ext" "$lang" "$attempt"
 
-sleep 5
-curl -s http://127.0.0.1:${MOCK_PORT}/ >/dev/null || true
+  # place call; attempt DTMF '*' (best-effort, baresip command support may vary)
+  timeout 60 baresip -f /tmp/bs -e "d${ext}@127.0.0.1" -e "/ausrc aufile,/tmp/${base}_8k.wav" -e "/sndcode *" >/tmp/baresip_${base}.log 2>&1 || true
+  sleep 5
+}
 
-echo "== webhook payloads =="
-cat "$WEBHOOK_OUT" || true
-cp "$WEBHOOK_OUT" /work/dist/e2e/webhooks.jsonl || true
-cp /tmp/mock.log /work/dist/e2e/mock.log || true
-asterisk -rx "pjsip show endpoints" > /work/dist/e2e/pjsip-endpoints.txt || true
-asterisk -rx "module show like asrtiny" > /work/dist/e2e/module.txt || true
+ext=7500
+for case in "${CASES[@]}"; do
+  IFS='|' read -r lang voice text <<<"$case"
+  for attempt in $(seq 1 "$ATTEMPTS"); do
+    ext=$((ext+1))
+    run_case "$ext" "$lang" "$voice" "$text" "$attempt"
+  done
+done
 
 python3 - <<'PY'
-import json, sys, pathlib
-p = sys.argv[1]
-rows = []
-try:
-    for line in open(p, encoding='utf-8'):
-        line=line.strip()
-        if line:
+import json, pathlib, sys
+out = pathlib.Path('/tmp/webhooks.jsonl')
+e2e = pathlib.Path('/work/dist/e2e')
+rows=[]
+if out.exists():
+    for line in out.read_text(encoding='utf-8').splitlines():
+        if line.strip():
             rows.append(json.loads(line))
-except FileNotFoundError:
-    rows = []
-print('webhook_count=', len(rows))
 texts=[]
+by_case={}
 for r in rows:
     body=r.get('body','')
     try:
@@ -149,15 +165,35 @@ for r in rows:
     except Exception:
         continue
     if 'text' in obj and 'turn' in obj:
-        texts.append(obj.get('text',''))
-        print('sample=', obj)
-pathlib.Path('/work/dist/e2e/recognized_texts.json').write_text(json.dumps(texts, ensure_ascii=False, indent=2), encoding='utf-8')
-pathlib.Path('/work/dist/e2e/recognized_text.txt').write_text("\n".join(texts), encoding='utf-8')
-if not rows:
+        texts.append(obj)
+        key=(obj.get('lang') if False else None)
+# parse lang/attempt from path
+for r in rows:
+    path=r.get('path','')
+    body=r.get('body','')
+    try:
+        obj=json.loads(body)
+    except Exception:
+        continue
+    # path like /webhook?lang=en&attempt=1&...
+    if 'lang=' in path and 'attempt=' in path:
+        import urllib.parse as up
+        q=up.parse_qs(up.urlparse(path).query)
+        lang=q.get('lang',[''])[0]
+        attempt=q.get('attempt',[''])[0]
+        by_case.setdefault((lang,attempt),[]).append(obj)
+
+(e2e/'recognized_texts.json').write_text(json.dumps(texts, ensure_ascii=False, indent=2), encoding='utf-8')
+(e2e/'recognized_by_case.json').write_text(json.dumps({f'{k[0]}_attempt{k[1]}':v for k,v in by_case.items()}, ensure_ascii=False, indent=2), encoding='utf-8')
+(e2e/'recognized_text.txt').write_text("\n".join([str(x.get('text','')) for x in texts]), encoding='utf-8')
+print('webhook_count=', len(rows))
+print('recognized_count=', len(texts))
+print('cases=', sorted(by_case.keys()))
+if len(rows) == 0:
     raise SystemExit('no webhook received')
-if not texts:
-    raise SystemExit('webhook payload missing expected fields')
-PY "$WEBHOOK_OUT"
+if len(texts) == 0:
+    raise SystemExit('no recognized text payloads')
+PY
 
 kill $MOCK_PID || true
 asterisk -rx "core stop now" || true

@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.8] - 2027-01-02
+
+### Changed
+- E2E Baresip test now runs 3 languages (en/ru/uk) x 2 attempts and saves per-attempt wav/text/webhook artifacts.
+
 ## [0.8.7] - 2027-01-02
 
 ### Changed
