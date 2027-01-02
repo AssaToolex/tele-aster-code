@@ -99,6 +99,8 @@ jobs:
 
       - name: Build in Ubuntu container
         run: |
+          mkdir -p dist
+          set +e
           docker run --rm --platform linux/${{ matrix.arch }} \
             -e DEBIAN_FRONTEND=noninteractive \
             -e TINYASR_REPO="$TINYASR_REPO" \
@@ -109,7 +111,8 @@ jobs:
             -v "$PWD/.cache/cargo:/cargo" \
             -v "$PWD/.cache/tinyasr-target:/cargo-target" \
             ubuntu:${{ matrix.ubuntu }} bash -lc '
-              set -euo pipefail
+              set -euxo pipefail
+              exec > >(tee /work/dist/build.log) 2>&1
               apt-get update
               apt-get install -y --no-install-recommends software-properties-common ca-certificates curl gnupg
               add-apt-repository -y universe || true
@@ -117,11 +120,10 @@ jobs:
               apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
               curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
               . "${CARGO_HOME:-$HOME/.cargo}/env"
-              if [ ! -d /tmp/tinyasr/.git ]; then
-                git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
-              else
-                git -C /tmp/tinyasr fetch --depth 1 origin && git -C /tmp/tinyasr reset --hard FETCH_HEAD || true
-              fi
+              rustc --version
+              cargo --version
+              rm -rf /tmp/tinyasr
+              git clone --depth 1 "$TINYASR_REPO" /tmp/tinyasr
               if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr fetch --depth 1 origin "$TINYASR_REF" && git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
               cd /tmp/tinyasr && cargo build --release --features c-api
               mkdir -p /tmp/tinyasr/target/release
@@ -133,8 +135,12 @@ jobs:
               apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
               chmod -R a+rwX dist
             '
+          status=$?
+          echo "docker exit status: $status"
+          exit $status
 
       - name: Upload artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app_asr_tiny-ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }}
