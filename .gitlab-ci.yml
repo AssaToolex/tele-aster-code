@@ -64,27 +64,38 @@ release-artifacts:
 
 module-build:
   stage: build
-  image: ubuntu:${UBUNTU_VERSION}
+  image: ubuntu:24.04
   parallel:
     matrix:
       - UBUNTU_VERSION: ["22.04", "24.04", "26.04"]
+        ARCH: ["amd64", "arm64"]
   variables:
     TINYASR_REPO: "https://github.com/dkaraush/tinyasr.git"
     TINYASR_REF: ""
     DEBIAN_FRONTEND: noninteractive
   before_script:
-    - apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file ca-certificates curl
-    - curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+    - apt-get update && apt-get install -y --no-install-recommends docker.io ca-certificates curl git
   script:
-    - . "$HOME/.cargo/env"
-    - git clone "$TINYASR_REPO" /tmp/tinyasr
-    - if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
-    - cd /tmp/tinyasr && cargo build --release --features c-api
-    - cd "$CI_PROJECT_DIR"
-    - OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
-    - apt-cache policy asterisk-dev | sed -n '1,20p' | tee dist/asterisk-dev-version.txt || true
+    - |
+      if [ "$ARCH" = "arm64" ]; then
+        docker run --privileged --rm tonistiigi/binfmt --install arm64
+      fi
+    - |
+      docker run --rm --platform "linux/${ARCH}"         -e DEBIAN_FRONTEND=noninteractive         -e TINYASR_REPO="$TINYASR_REPO"         -e TINYASR_REF="$TINYASR_REF"         -v "$CI_PROJECT_DIR:/work" -w /work         "ubuntu:${UBUNTU_VERSION}" bash -lc '
+          set -euo pipefail
+          apt-get update
+          apt-get install -y build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file ca-certificates curl
+          curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+          . "$HOME/.cargo/env"
+          git clone "$TINYASR_REPO" /tmp/tinyasr
+          if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
+          cd /tmp/tinyasr && cargo build --release --features c-api
+          cd /work
+          OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
+          apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
+        '
   artifacts:
-    name: "app_asr_tiny-ubuntu-${UBUNTU_VERSION}-x86_64"
+    name: "app_asr_tiny-ubuntu-${UBUNTU_VERSION}-${ARCH}"
     paths:
       - dist/*
     expire_in: 1 week

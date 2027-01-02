@@ -25,7 +25,7 @@ Stages/jobs:
 - `check / spdx-check`
 - `test / agi-tests`
 - `build / agi-build`
-- `build / module-build` (matrix: Ubuntu 22.04/24.04/26.04, builds `dist/app_asr_tiny.so` against distro `asterisk-dev`)
+- `build / module-build` (matrix: Ubuntu 22.04/24.04/26.04 × amd64/arm64, builds `dist/app_asr_tiny.so` against distro `asterisk-dev`)
 
 ## Releases (tag `v*`)
 
