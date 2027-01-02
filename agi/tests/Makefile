@@ -4,10 +4,11 @@ CFLAGS  = -O2 -Wall -Wextra -Wno-unused-parameter -I..
 LDFLAGS = -ljansson -lm
 
 LIB      = ../asr_tiny_lib.c
+OC_LIB   = ../opencode_select_lib.c
 DOUBLES  = test_doubles.c
-HEADERS  = test_framework.h test_doubles.h ../asr_tiny_lib.h
+HEADERS  = test_framework.h test_doubles.h ../asr_tiny_lib.h ../opencode_select_lib.h
 
-TESTS = test_events test_beep test_convert test_runner test_property
+TESTS = test_events test_beep test_convert test_runner test_property test_opencode_select
 
 all: $(TESTS)
 
@@ -25,6 +26,9 @@ test_runner: test_runner.c $(LIB) $(DOUBLES) $(HEADERS)
 
 test_property: test_property.c $(LIB) $(DOUBLES) $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ test_property.c $(LIB) $(DOUBLES) $(LDFLAGS)
+
+test_opencode_select: test_opencode_select.c $(OC_LIB) $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ test_opencode_select.c $(OC_LIB) $(LDFLAGS) -lcurl
 
 run: all
 	@fail=0; \
