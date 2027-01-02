@@ -22,7 +22,8 @@ collect_artifacts() {
     asterisk -rx "dialplan show from-internal" > "$E2E_DIR/dialplan.txt" 2>/dev/null || true
     asterisk -rx "module show like app_asr_tiny" > "$E2E_DIR/module.txt" 2>/dev/null || true
   fi
-  [ -f /var/log/asterisk/messages.log ] && tail -n 200 /var/log/asterisk/messages.log > "$E2E_DIR/asterisk-messages.tail.log" 2>/dev/null || true
+  [ -f /var/log/asterisk/messages.log ] && tail -n 400 /var/log/asterisk/messages.log > "$E2E_DIR/asterisk-messages.tail.log" 2>/dev/null || true
+  [ -f /var/log/asterisk/full ] && tail -n 400 /var/log/asterisk/full > "$E2E_DIR/asterisk-full.tail.log" 2>/dev/null || true
 }
 trap collect_artifacts EXIT
 
@@ -75,11 +76,20 @@ if [ -z "$MODDIR" ]; then MODDIR=$(find /usr/lib -type d -path "*/asterisk/modul
 MODDIR="${MODDIR:-/usr/lib/asterisk/modules}"
 cp "$ASR_MODULE_SO" "$MODDIR/app_asr_tiny.so"
 
+cat >/etc/asterisk/logger.conf <<'LOG'
+[general]
+[logfiles]
+messages => notice,warning,error,verbose,debug
+full => notice,warning,error,verbose,debug
+LOG
+
 # start asterisk
 (asterisk -rx "core stop now" || true) >/dev/null 2>&1 || true
-asterisk -U root -G root
+asterisk -U root -G root -vvvddd
 for i in $(seq 1 30); do asterisk -rx "core show version" >/dev/null 2>&1 && break; sleep 1; done
 asterisk -rx "core show version"
+asterisk -rx "core set verbose 9" || true
+asterisk -rx "core set debug 5" || true
 asterisk -rx "module load app_asr_tiny" 2>&1 | tee "$E2E_DIR/module-load-cmd.txt" || true
 asterisk -rx "module show like app_asr_tiny" | tee "$E2E_DIR/module-load.txt" || true
 if ! grep -q "app_asr_tiny" "$E2E_DIR/module-load.txt"; then
@@ -111,31 +121,21 @@ ATTEMPTS=2
 
 write_dialplan() {
   local ext="$1" lang="$2" attempt="$3" target_ip="$4"
-  local o1 o2 o3 o4
-  IFS='.' read -r o1 o2 o3 o4 <<<"$target_ip"
   cat >/etc/asterisk/extensions.conf <<DIAL
 [from-internal]
 exten => ${ext},1,NoOp(ASR E2E ${lang} attempt ${attempt} target ${target_ip})
  same => n,Answer()
+ same => n,Wait(0.5)
  same => n,Set(CHANNEL(language)=${lang})
  same => n,Set(CHANNEL(accountcode)=${lang}-${attempt})
  same => n,Set(ASRTINY_LANG=${lang})
  same => n,Set(TARGET_IP=${target_ip})
  same => n,NoOp(Target IP ${target_ip})
- same => n,Set(CHANNEL(language)=en)
- same => n,SayNumber(${o1})
- same => n,Wait(0.2)
- same => n,SayNumber(${o2})
- same => n,Wait(0.2)
- same => n,SayNumber(${o3})
- same => n,Wait(0.2)
- same => n,SayNumber(${o4})
- same => n,Set(CHANNEL(language)=${lang})
- same => n,Wait(0.3)
  same => n,Set(WH_URL=http://127.0.0.1:${MOCK_PORT}/webhook?lang=${lang}&attempt=${attempt}&target=${target_ip}&text=\${URLENCODE(\${ASR_TEXT})}&turn=\${ASR_TURN})
- same => n,ASRTiny(30,0,\${WH_URL},)
- same => n,NoOp(TEXT=\${ASR_TEXT})
- same => n,NoOp(ALL=\${ASR_TEXT_ALL})
+ same => n,ASRTiny(20,0,${WH_URL},)
+ same => n,NoOp(TEXT=${ASR_TEXT})
+ same => n,NoOp(ALL=${ASR_TEXT_ALL})
+ same => n,NoOp(WEBHOOK_STATUS=${ASR_WEBHOOK_LAST_STATUS} ERR=${ASR_WEBHOOK_LAST_ERROR})
  same => n,Hangup()
 DIAL
   asterisk -rx "dialplan reload" >/dev/null
@@ -147,8 +147,10 @@ run_case() {
   printf '%s\n' "$text" > "$E2E_DIR/${base}.expected.txt"
   printf '%s\n' "$target_ip" > "$E2E_DIR/${base}.target_ip.txt"
 
-  espeak-ng -v"$voice" -s150 "$text" -w "/tmp/${base}_16k.wav"
-  ffmpeg -y -i "/tmp/${base}_16k.wav" -ac 1 -ar 8000 -c:a pcm_s16le "/tmp/${base}_8k.wav" >/tmp/ffmpeg_${base}.log 2>&1
+  espeak-ng -v"$voice" -s150 "$text" -w "/tmp/${base}_speech.wav"
+  # pad with silence so call stays up while ASRTiny processes
+  ffmpeg -y -i "/tmp/${base}_speech.wav" -af "apad=whole_dur=12" -ac 1 -ar 16000 -c:a pcm_s16le "/tmp/${base}_16k.wav" >/tmp/ffmpeg_${base}.log 2>&1
+  ffmpeg -y -i "/tmp/${base}_16k.wav" -ac 1 -ar 8000 -c:a pcm_s16le "/tmp/${base}_8k.wav" >>/tmp/ffmpeg_${base}.log 2>&1
   cp "/tmp/${base}_16k.wav" "$E2E_DIR/${base}_16k.wav" || true
   cp "/tmp/${base}_8k.wav" "$E2E_DIR/${base}_8k.wav" || true
 
