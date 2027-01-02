@@ -138,7 +138,8 @@ jobs:
               mkdir -p /tmp/models
               gzip -dc /tmp/tinyasr/models/en-ru-uk.tzf.gz > /tmp/models/en-ru-uk.tzf
               gzip -dc /tmp/tinyasr/models/silero_vad.onnx.gz > /tmp/models/silero_vad.onnx
-              MODDIR=$(asterisk -rx "core show settings" 2>/dev/null | sed -n "s/.*Module directory: *//p" | head -n1)
+              MODDIR=$(dpkg -L asterisk-modules 2>/dev/null | sed -n "s#/app_dial.so##p" | head -n1 || true)
+              if [ -z "$MODDIR" ]; then MODDIR=$(find /usr/lib -type d -path "*/asterisk/modules" 2>/dev/null | head -n1 || true); fi
               MODDIR="${MODDIR:-/usr/lib/asterisk/modules}"
               cp dist/app_asr_tiny.so "$MODDIR/app_asr_tiny.so"
               export TINYASR_ASR_PATH=/tmp/models/en-ru-uk.tzf

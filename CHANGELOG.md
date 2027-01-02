@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.5] - 2027-01-02
+
+### Fixed
+- Fixed Asterisk module directory detection in CI smoke test (no dependency on running Asterisk).
+
 ## [0.8.4] - 2027-01-02
 
 ### Fixed
