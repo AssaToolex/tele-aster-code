@@ -35,6 +35,12 @@ int main(void)
     TEST_DBL("small pos", small_f[0], 1000.0/32768.0, 1e-5);
     TEST_DBL("small neg", small_f[1], -1000.0/32768.0, 1e-5);
 
+    /* n=0 should be a no-op (no crash) */
+    int16_t src1[1] = {1234};
+    float dst1[1] = {42.0f};
+    convert_slin16_to_float(src1, dst1, 0);
+    TEST_DBL("n=0 unchanged", dst1[0], 42.0, 1e-9);
+
     test_summary("convert_slin16_to_float");
     return g_fail ? 1 : 0;
 }

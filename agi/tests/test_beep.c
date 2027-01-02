@@ -34,6 +34,11 @@ int main(void)
     TEST("dur 0 NULL", generate_beep_samples(880, 0, 1000.0, 16000, &n) == NULL);
     TEST("rate 0 NULL", generate_beep_samples(880, 80, 1000.0, 0, &n) == NULL);
     TEST("amp neg NULL", generate_beep_samples(880, 80, -100.0, 16000, &n) == NULL);
+    TEST("amp too large NULL", generate_beep_samples(880, 80, 40000.0, 16000, &n) == NULL);
+
+    b = generate_beep_samples(880, 10, 1000.0, 16000, NULL);
+    TEST("out_n NULL ok", b != NULL);
+    free(b);
 
     test_summary("generate_beep_samples");
     return g_fail ? 1 : 0;
