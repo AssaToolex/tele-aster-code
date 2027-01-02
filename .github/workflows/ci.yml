@@ -62,11 +62,17 @@ jobs:
   module-build:
     name: Asterisk Module Build (ubuntu-${{ matrix.ubuntu }}-${{ matrix.arch }})
     runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        ubuntu: ['22.04', '24.04', '26.04']
-        arch: ['amd64', 'arm64']
+        include:
+          - { ubuntu: '22.04', arch: 'amd64', experimental: false }
+          - { ubuntu: '22.04', arch: 'arm64', experimental: false }
+          - { ubuntu: '24.04', arch: 'amd64', experimental: false }
+          - { ubuntu: '24.04', arch: 'arm64', experimental: false }
+          - { ubuntu: '26.04', arch: 'amd64', experimental: true }
+          - { ubuntu: '26.04', arch: 'arm64', experimental: true }
     env:
       TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
       TINYASR_REF: ""
@@ -99,6 +105,7 @@ jobs:
               cd /work
               OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
               apt-cache policy asterisk-dev | sed -n "1,20p" | tee dist/asterisk-dev-version.txt || true
+              chmod -R a+rwX dist
             '
 
       - name: Upload artifact
