@@ -77,9 +77,18 @@ cp "$ASR_MODULE_SO" "$MODDIR/app_asr_tiny.so"
 asterisk -U root -G root
 for i in $(seq 1 30); do asterisk -rx "core show version" >/dev/null 2>&1 && break; sleep 1; done
 asterisk -rx "core show version"
-asterisk -rx "module load app_asr_tiny"
-asterisk -rx "module show like asrtiny" | tee "$E2E_DIR/module-load.txt"
-grep -q app_asr_tiny "$E2E_DIR/module-load.txt"
+asterisk -rx "module load app_asr_tiny" 2>&1 | tee "$E2E_DIR/module-load-cmd.txt" || true
+asterisk -rx "module show like app_asr_tiny" | tee "$E2E_DIR/module-load.txt" || true
+if ! grep -q "app_asr_tiny" "$E2E_DIR/module-load.txt"; then
+  if grep -qi "already loaded" "$E2E_DIR/module-load-cmd.txt"; then
+    asterisk -rx "module show like asr" | tee "$E2E_DIR/module-show-asr.txt" || true
+    grep -q "app_asr_tiny" "$E2E_DIR/module-show-asr.txt"
+  else
+    echo "app_asr_tiny not loaded"
+    tail -n 120 /var/log/asterisk/messages.log 2>/dev/null || true
+    exit 1
+  fi
+fi
 
 # baresip base config
 BS_MOD_PATH=$(find /usr/lib -type d -name modules -path '*baresip*' 2>/dev/null | head -n1 || true)

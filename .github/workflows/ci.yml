@@ -146,6 +146,7 @@ jobs:
               export TINYASR_ASR_PATH=/tmp/models/en-ru-uk.tzf
               export TINYASR_VAD_PATH=/tmp/models/silero_vad.onnx
               (asterisk -rx "core stop now" || true) >/dev/null 2>&1 || true
+              # Start asterisk with env vars; module may autoload from modules dir.
               asterisk -U root -G root -vvvddd > /work/dist/asterisk-console.log 2>&1 || true
               for i in $(seq 1 30); do asterisk -rx "core show version" >/dev/null 2>&1 && break; sleep 1; done
               asterisk -rx "core show version" || true
@@ -153,7 +154,7 @@ jobs:
               asterisk -rx "module load app_asr_tiny" 2>&1 | tee /work/dist/module-load-cmd.txt
               LOAD_RC=${PIPESTATUS[0]}
               set -e
-              asterisk -rx "module show like asrtiny" | tee /work/dist/module-load.txt || true
+              asterisk -rx "module show like app_asr_tiny" | tee /work/dist/module-load.txt || true
               echo "== asterisk messages tail =="
               tail -n 200 /var/log/asterisk/messages.log 2>/dev/null || true
               tail -n 200 /var/log/asterisk/messages 2>/dev/null || true
@@ -161,11 +162,17 @@ jobs:
               echo "== asterisk grep =="
               grep -R "ASRTiny\|app_asr_tiny\|tinyasr\|Unable to load" /var/log/asterisk /var/log/syslog 2>/dev/null | tail -120 || true
               echo "== end asterisk messages =="
-              if [ "$LOAD_RC" -ne 0 ]; then
+              # Accept already-loaded (autoload) or explicit successful load.
+              if grep -q "app_asr_tiny" /work/dist/module-load.txt; then
+                echo "module is loaded"
+              elif grep -qi "already loaded" /work/dist/module-load-cmd.txt; then
+                echo "module already loaded (autoload) but not shown by filter; dumping module list"
+                asterisk -rx "module show like asr" | tee /work/dist/module-show-asr.txt || true
+                grep -q "app_asr_tiny" /work/dist/module-show-asr.txt
+              else
                 echo "module load command failed rc=$LOAD_RC"
-                exit "$LOAD_RC"
+                exit 1
               fi
-              grep -q "app_asr_tiny" /work/dist/module-load.txt
               asterisk -rx "module unload app_asr_tiny" || true
               asterisk -rx "core stop now" || true
 
