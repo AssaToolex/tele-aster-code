@@ -270,3 +270,31 @@ int runner_reset(struct utterance_runner *r,
     r->pending_lang[0] = '\0';
     return 0;
 }
+
+int parse_int_default(const char *s, int def, int minv, int maxv)
+{
+    if (!s || !*s) return def;
+    char *end = NULL;
+    long v = strtol(s, &end, 10);
+    if (!end || *end != '\0') return def;
+    if (v < minv || v > maxv) return def;
+    return (int)v;
+}
+
+int url_has_allowed_prefix(const char *url, const char *csv_prefixes)
+{
+    if (!url || !*url) return 0;
+    if (!csv_prefixes || !*csv_prefixes) return 1; /* no allowlist configured */
+    const char *p = csv_prefixes;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == ',') p++;
+        if (!*p) break;
+        const char *start = p;
+        while (*p && *p != ',') p++;
+        const char *end = p;
+        while (end > start && (end[-1] == ' ' || end[-1] == '\t')) end--;
+        size_t n = (size_t)(end - start);
+        if (n > 0 && strncmp(url, start, n) == 0) return 1;
+    }
+    return 0;
+}

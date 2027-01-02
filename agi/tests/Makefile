@@ -8,7 +8,7 @@ OC_LIB   = ../opencode_select_lib.c
 DOUBLES  = test_doubles.c
 HEADERS  = test_framework.h test_doubles.h ../asr_tiny_lib.h ../opencode_select_lib.h
 
-TESTS = test_events test_beep test_convert test_runner test_property test_opencode_select
+TESTS = test_events test_beep test_convert test_runner test_property test_opencode_select test_config
 
 all: $(TESTS)
 
@@ -29,6 +29,9 @@ test_property: test_property.c $(LIB) $(DOUBLES) $(HEADERS)
 
 test_opencode_select: test_opencode_select.c $(OC_LIB) $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ test_opencode_select.c $(OC_LIB) $(LDFLAGS) -lcurl
+
+test_config: test_config.c $(LIB) $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ test_config.c $(LIB) $(LDFLAGS)
 
 run: all
 	@fail=0; \

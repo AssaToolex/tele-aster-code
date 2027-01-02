@@ -433,10 +433,13 @@ sudo apt-get install -y asterisk asterisk-dev
       same => n,Hangup()
      ```
 
-5. **(Опционально) Канальные переменные**
+5. **(Опционально) Канальные переменные / env**
    - `ASRTINY_LANG` — язык/список языков (для текущего C API фактически используется start/первый язык).
    - `ASRTINY_ECHO_DRAIN_MS` — тишина после beep (мс).
    - `ASRTINY_WEBHOOK_INTERVAL` — минимальный интервал между webhook-запросами (сек).
+   - `ASRTINY_WEBHOOK_ALLOW_PREFIX` — CSV allowlist префиксов URL для webhook (например `https://127.0.0.1,https://api.example.com`). Если пусто — ограничение выключено.
+   - `ASRTINY_WEBHOOK_INSECURE_TLS=1` — отключить проверку TLS для webhook (только для отладки; по умолчанию проверка включена).
+   - Переменные статуса webhook в канале: `ASR_WEBHOOK_LAST_STATUS` (`QUEUED|SKIPPED|BLOCKED|ERROR`), `ASR_WEBHOOK_LAST_ERROR`.
 
 6. **Настройки телефонии (для сценария с SIP-телефоном)**
    - В `pjsip.conf` для endpoint: `dtmf_mode=rfc4733` (чтобы DTMF `*` завершал фразу).

@@ -156,13 +156,28 @@ static void fire_webhook(struct ast_channel *chan,
     char *payload;
     char url_subst[1024];
     const char *caller_num;
+    const char *allow = getenv("ASRTINY_WEBHOOK_ALLOW_PREFIX");
+    const char *insecure = getenv("ASRTINY_WEBHOOK_INSECURE_TLS");
 
-    if (ast_strlen_zero(url_tmpl) || ast_strlen_zero(text)) return;
+    if (ast_strlen_zero(url_tmpl) || ast_strlen_zero(text)) {
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "SKIPPED");
+        return;
+    }
 
     pbx_substitute_variables_helper(chan, url_tmpl, url_subst,
                                     sizeof(url_subst) - 1);
     url_subst[sizeof(url_subst) - 1] = '\0';
-    if (ast_strlen_zero(url_subst)) return;
+    if (ast_strlen_zero(url_subst)) {
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "SKIPPED");
+        return;
+    }
+
+    if (!url_has_allowed_prefix(url_subst, allow)) {
+        ast_log(LOG_WARNING, "ASRTiny: webhook URL blocked by ASRTINY_WEBHOOK_ALLOW_PREFIX\n");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "BLOCKED");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "allowlist");
+        return;
+    }
 
     caller_num = S_COR(ast_channel_caller(chan)->id.number.valid,
                        ast_channel_caller(chan)->id.number.str, "");
@@ -174,26 +189,48 @@ static void fire_webhook(struct ast_channel *chan,
                      "caller", caller_num,
                      "channel", ast_channel_name(chan),
                      "uniqueid", ast_channel_uniqueid(chan));
-    if (!root) return;
+    if (!root) {
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "ERROR");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "json_pack");
+        return;
+    }
 
     payload = json_dumps(root, JSON_COMPACT | JSON_ENSURE_ASCII);
     json_decref(root);
-    if (!payload) return;
+    if (!payload) {
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "ERROR");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "json_dumps");
+        return;
+    }
 
     job = ast_calloc(1, sizeof(*job));
-    if (!job) { ast_free(payload); return; }
+    if (!job) {
+        ast_free(payload);
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "ERROR");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "oom");
+        return;
+    }
 
     job->url        = ast_strdup(url_subst);
     job->payload    = ast_strdup(payload);
     job->bearer     = ast_strdup(bearer ? bearer : "");
     job->timeout_ms = 5000;
+    job->insecure_tls = (insecure && strcmp(insecure, "1") == 0) ? 1 : 0;
     ast_free(payload);
 
     if (!job->url || !job->payload || !job->bearer) {
         webhook_free(job);
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "ERROR");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "oom");
         return;
     }
-    webhook_fire_async(job);
+    if (webhook_fire_async(job) == 0) {
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "QUEUED");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "");
+    } else {
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_STATUS", "ERROR");
+        pbx_builtin_setvar_helper(chan, "ASR_WEBHOOK_LAST_ERROR", "queue");
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -319,14 +356,8 @@ static int asrtiny_exec(struct ast_channel *chan, const char *data)
     memset(&st, 0, sizeof(st));
     st.chan = chan;
 
-    if (!ast_strlen_zero(asrtiny_args.max_duration)) {
-        maxdur = atoi(asrtiny_args.max_duration);
-        if (maxdur <= 0) maxdur = 120;
-    }
-    if (!ast_strlen_zero(asrtiny_args.beep_interval)) {
-        st.beep_interval = atoi(asrtiny_args.beep_interval);
-        if (st.beep_interval < 0) st.beep_interval = 0;
-    }
+    maxdur = parse_int_default(asrtiny_args.max_duration, 120, 1, 86400);
+    st.beep_interval = parse_int_default(asrtiny_args.beep_interval, 0, 0, 3600);
     if (!ast_strlen_zero(asrtiny_args.webhook_url))
         st.webhook_url = asrtiny_args.webhook_url;
     if (!ast_strlen_zero(asrtiny_args.webhook_bearer))

@@ -188,7 +188,7 @@ for case in "${CASES[@]}"; do
 done
 
 python3 - <<'PY'
-import json, pathlib, sys
+import json, pathlib, sys, os
 out = pathlib.Path('/tmp/webhooks.jsonl')
 e2e = pathlib.Path('/work/dist/e2e')
 rows=[]
@@ -227,10 +227,17 @@ for r in rows:
 print('webhook_count=', len(rows))
 print('recognized_count=', len(texts))
 print('cases=', sorted(by_case.keys()))
+strict = os.environ.get('STRICT_E2E','0') == '1'
 if len(rows) == 0:
-    print('WARN: no webhook received (see baresip/asterisk logs in artifacts)')
+    msg = 'no webhook received (see baresip/asterisk logs in artifacts)'
+    if strict:
+        raise SystemExit(msg)
+    print('WARN: ' + msg)
 if len(texts) == 0:
-    print('WARN: no recognized text payloads')
+    msg = 'no recognized text payloads'
+    if strict:
+        raise SystemExit(msg)
+    print('WARN: ' + msg)
 PY
 asterisk -rx "core show channels verbose" > "$E2E_DIR/channels.txt" 2>/dev/null || true
 tail -n 200 /var/log/asterisk/messages.log > "$E2E_DIR/asterisk-messages.tail.log" 2>/dev/null || true

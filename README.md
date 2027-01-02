@@ -17,6 +17,7 @@
 - **Async webhook** with retry and Basic/Bearer auth / асинхронный вебхук с retry и Basic/Bearer auth
 - **Multilanguage** via `ASRTINY_LANG` (e.g. `ru`, `en-ru-uk`) / мультиязычность через `ASRTINY_LANG`
 - **AGI tools**: OpenCode session selection by digit 1–9, DTMF IP validation / выбор сессии OpenCode по цифре 1–9, валидация IP из DTMF
+- **Webhook controls/observability** — URL allowlist (`ASRTINY_WEBHOOK_ALLOW_PREFIX`), TLS verify toggle (`ASRTINY_WEBHOOK_INSECURE_TLS`), status vars (`ASR_WEBHOOK_LAST_STATUS/ERROR`)
 - **Graceful unload** — active webhooks are canceled / активные вебхуки отменяются при выгрузке
 
 ## Project layout / Состав

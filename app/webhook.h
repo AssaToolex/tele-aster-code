@@ -9,6 +9,7 @@ struct webhook_job {
     char *payload;
     char *bearer;
     int   timeout_ms;
+    int   insecure_tls; /* 0=verify (default), 1=skip verification */
 };
 
 int  webhook_fire_async(struct webhook_job *job);

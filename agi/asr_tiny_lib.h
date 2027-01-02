@@ -56,5 +56,7 @@ int  runner_finish(struct utterance_runner *r);
 int  runner_reset(struct utterance_runner *r,
                   const char *langs, const char *start_lang, int beam);
 int  normalize_langs(const char *input, char *out, size_t outsize);
+int  parse_int_default(const char *s, int def, int minv, int maxv);
+int  url_has_allowed_prefix(const char *url, const char *csv_prefixes);
 
 #endif
