@@ -16,8 +16,13 @@ collect_artifacts() {
   cp /tmp/mock.log "$E2E_DIR/mock.log" 2>/dev/null || true
   cp /tmp/asterisk.log "$E2E_DIR/asterisk.log" 2>/dev/null || true
   cp /tmp/baresip*.log "$E2E_DIR/" 2>/dev/null || true
-  asterisk -rx "pjsip show endpoints" > "$E2E_DIR/pjsip-endpoints.txt" 2>/dev/null || true
-  asterisk -rx "module show like asrtiny" > "$E2E_DIR/module.txt" 2>/dev/null || true
+  if asterisk -rx "core show version" >/dev/null 2>&1; then
+    asterisk -rx "pjsip show endpoints" > "$E2E_DIR/pjsip-endpoints.txt" 2>/dev/null || true
+    asterisk -rx "pjsip show contacts" > "$E2E_DIR/pjsip-contacts.txt" 2>/dev/null || true
+    asterisk -rx "dialplan show from-internal" > "$E2E_DIR/dialplan.txt" 2>/dev/null || true
+    asterisk -rx "module show like app_asr_tiny" > "$E2E_DIR/module.txt" 2>/dev/null || true
+  fi
+  [ -f /var/log/asterisk/messages.log ] && tail -n 200 /var/log/asterisk/messages.log > "$E2E_DIR/asterisk-messages.tail.log" 2>/dev/null || true
 }
 trap collect_artifacts EXIT
 
@@ -156,21 +161,22 @@ run_case() {
   cat >/tmp/bs/config <<CFG
 module_path             ${BS_MOD_PATH}
 module                  stdio.so
+module                  menu.so
 module                  g711.so
 module                  auconv.so
 module                  auresamp.so
 module                  aufile.so
 module                  ${player_mod}.so
-module                  nullaudio.so
+module                  account.so
 audio_source            aufile,/tmp/${base}_8k.wav
 audio_player            ${player_spec}
-audio_alert             nullaudio,nil
+audio_alert             ${player_spec}
 CFG
 
   write_dialplan "$ext" "$lang" "$attempt" "$target_ip"
 
   # place call (best-effort; baresip CLI/DTMF behavior varies by build)
-  timeout 25 baresip -f /tmp/bs -e "d<sip:${ext}@127.0.0.1;transport=udp>" -v >/tmp/baresip_${base}.log 2>&1 || true
+  timeout 25 baresip -f /tmp/bs -e "/dial sip:${ext}@127.0.0.1;transport=udp" -v >/tmp/baresip_${base}.log 2>&1 || true
   sleep 1
   cp "/tmp/${base}_rx.wav" "$E2E_DIR/${base}_rx.wav" 2>/dev/null || true
   cp "/tmp/baresip_${base}.log" "$E2E_DIR/baresip_${base}.log" 2>/dev/null || true
@@ -240,11 +246,14 @@ PY
 asterisk -rx "core show channels verbose" > "$E2E_DIR/channels.txt" 2>/dev/null || true
 asterisk -rx "pjsip show endpoints" > "$E2E_DIR/pjsip-endpoints.txt" 2>/dev/null || true
 asterisk -rx "pjsip show contacts" > "$E2E_DIR/pjsip-contacts.txt" 2>/dev/null || true
+asterisk -rx "dialplan show from-internal" > "$E2E_DIR/dialplan.txt" 2>/dev/null || true
 tail -n 200 /var/log/asterisk/messages.log > "$E2E_DIR/asterisk-messages.tail.log" 2>/dev/null || true
 echo "== BARESIP LOG TAILS =="
 for f in /tmp/baresip_*.log; do echo "--- $(basename "$f") ---"; tail -n 60 "$f" || true; done
 echo "== ASTERISK MESSAGES TAIL =="
 tail -n 120 /var/log/asterisk/messages.log 2>/dev/null || true
+echo "== PJSIP ENDPOINTS =="
+asterisk -rx "pjsip show endpoints" 2>/dev/null || true
 
 kill $MOCK_PID || true
 asterisk -rx "core stop now" || true
