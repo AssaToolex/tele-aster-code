@@ -61,3 +61,24 @@ release-artifacts:
       - dist/*.tar.gz
       - dist/SHA256SUMS-*.txt
     expire_in: never
+
+module-build:
+  stage: build
+  image: ubuntu:24.04
+  variables:
+    TINYASR_REPO: "https://github.com/dkaraush/tinyasr.git"
+    TINYASR_REF: ""
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file ca-certificates curl
+    - curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+  script:
+    - . "$HOME/.cargo/env"
+    - git clone "$TINYASR_REPO" /tmp/tinyasr
+    - if [ -n "$TINYASR_REF" ]; then git -C /tmp/tinyasr checkout "$TINYASR_REF"; fi
+    - cd /tmp/tinyasr && cargo build --release --features c-api
+    - cd "$CI_PROJECT_DIR"
+    - OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
+  artifacts:
+    paths:
+      - dist/app_asr_tiny.so
+    expire_in: 1 week

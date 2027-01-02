@@ -58,3 +58,41 @@ jobs:
           gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
             -o /tmp/ip_normalize agi/ip_normalize.c agi/opencode_select_lib.c \
             -ljansson -lcurl
+
+  module-build:
+    name: Asterisk Module Build (linux-x86_64)
+    runs-on: ubuntu-24.04
+    env:
+      TINYASR_REPO: https://github.com/dkaraush/tinyasr.git
+      TINYASR_REF: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libjansson-dev libcurl4-openssl-dev asterisk-dev git file
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Checkout TinyASR
+        run: |
+          git clone "$TINYASR_REPO" /tmp/tinyasr
+          if [ -n "$TINYASR_REF" ]; then
+            git -C /tmp/tinyasr checkout "$TINYASR_REF"
+          fi
+
+      - name: Build TinyASR C API
+        run: |
+          cd /tmp/tinyasr
+          cargo build --release --features c-api
+
+      - name: Build module
+        run: OUT_DIR=dist TINYASR_DIR=/tmp/tinyasr ./scripts/build_module_ci.sh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app_asr_tiny-linux-x86_64
+          path: dist/app_asr_tiny.so

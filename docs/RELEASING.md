@@ -16,6 +16,7 @@ Jobs:
 - `SPDX Header Check` — verifies SPDX headers in `*.c/*.h/*.sh`
 - `AGI Unit Tests` — runs `make -C agi/tests run`
 - `AGI Binaries Build` — builds `opencode_select` and `ip_normalize`
+- `Asterisk Module Build (linux-x86_64)` — builds TinyASR C API and compiles `app_asr_tiny.so` against `asterisk-dev` (artifact)
 
 ### GitLab CI
 Pipeline: `.gitlab-ci.yml`
@@ -24,6 +25,7 @@ Stages/jobs:
 - `check / spdx-check`
 - `test / agi-tests`
 - `build / agi-build`
+- `build / module-build` (builds `dist/app_asr_tiny.so` artifact)
 
 ## Releases (tag `v*`)
 
