@@ -32,7 +32,7 @@ MK="$SRC_DIR/apps/Makefile"
 grep -q "app_asr_tiny.so: LIBS" "$MK" || \
     printf '\napp_asr_tiny.so: LIBS += -ltinyasr -ljansson -lm -lcurl -lpthread\n' >> "$MK"
 grep -q "app_asr_tiny.so: LDFLAGS" "$MK" || \
-    printf 'app_asr_tiny.so: LDFLAGS += -L$(ASTMODDIR)\n' >> "$MK"
+    printf 'app_asr_tiny.so: LDFLAGS += -L. -L$(ASTTOPDIR)/apps\n' >> "$MK"
 
 cd "$SRC_DIR"
 make -j"$(nproc)"

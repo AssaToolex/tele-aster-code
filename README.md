@@ -5,7 +5,9 @@
 
 **On-device ASR для Asterisk через TinyASR** — модуль распознавания речи, который работает внутри процесса Asterisk (без внешнего TCP-сервера ASR), плюс AGI-скрипты для интеграции с OpenCode v2 API.
 
-[![CI](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml/badge.svg)](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml)
+[![GitHub CI](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml/badge.svg)](https://github.com/AssaToolex/tele-aster-code/actions/workflows/ci.yml)
+[![GitLab CI](https://gitlab.com/AssaToolex/tele-aster-code/badges/main/pipeline.svg)](https://gitlab.com/AssaToolex/tele-aster-code/-/pipelines)
+[![License: GPL-2.0-only](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](LICENSE)
 
 ## Features / Возможности
 

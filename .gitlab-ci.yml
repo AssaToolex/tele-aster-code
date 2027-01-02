@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-only
+stages:
+  - check
+  - test
+  - build
+
+spdx-check:
+  stage: check
+  image: ubuntu:24.04
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends grep findutils
+    - |
+      fail=0
+      for f in $(find . -type f \( -name '*.c' -o -name '*.h' -o -name '*.sh' \) -not -path './.git/*'); do
+        if ! head -n 5 "$f" | grep -Fq "SPDX-License-Identifier: GPL-2.0-only"; then
+          echo "Missing SPDX header: $f"
+          fail=1
+        fi
+      done
+      exit $fail
+
+agi-tests:
+  stage: test
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends build-essential make libjansson-dev libcurl4-openssl-dev ca-certificates
+  script:
+    - |
+      if [ -f agi/tests/Makefile ]; then
+        make -C agi/tests run
+      else
+        echo "agi/tests/Makefile not found, skipping"
+      fi
+
+agi-build:
+  stage: build
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends build-essential gcc libjansson-dev libcurl4-openssl-dev ca-certificates
+  script:
+    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o /tmp/opencode_select agi/opencode_select.c agi/opencode_select_lib.c -ljansson -lcurl
+    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o /tmp/ip_normalize agi/ip_normalize.c agi/opencode_select_lib.c -ljansson -lcurl

@@ -32,7 +32,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libjansson-dev libcurl4-openssl-dev
+          sudo apt-get install -y build-essential libjansson-dev libcurl4-openssl-dev
       - name: Run AGI tests
         run: |
           if [ -f agi/tests/Makefile ]; then
@@ -40,3 +40,21 @@ jobs:
           else
             echo "::warning::agi/tests/Makefile not found, skipping"
           fi
+
+  agi-build:
+    name: AGI Binaries Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libjansson-dev libcurl4-openssl-dev
+      - name: Build AGI binaries
+        run: |
+          gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
+            -o /tmp/opencode_select agi/opencode_select.c agi/opencode_select_lib.c \
+            -ljansson -lcurl
+          gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
+            -o /tmp/ip_normalize agi/ip_normalize.c agi/opencode_select_lib.c \
+            -ljansson -lcurl

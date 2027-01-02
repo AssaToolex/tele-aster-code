@@ -36,10 +36,18 @@ static long long extract_ts_ms_obj(json_t *obj)
         }
         if (json_is_string(t)) {
             const char *s = json_string_value(t);
-            struct tm tm = { 0 };
-            if (strptime(s, "%Y-%m-%dT%H:%M:%S", &tm) ||
-                strptime(s, "%Y-%m-%d %H:%M:%S", &tm))
+            struct tm tm;
+            memset(&tm, 0, sizeof(tm));
+            char sep = 0;
+            if (sscanf(s, "%d-%d-%d%c%d:%d:%d",
+                       &tm.tm_year, &tm.tm_mon, &tm.tm_mday,
+                       &sep, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) == 7 &&
+                (sep == 'T' || sep == ' ')) {
+                tm.tm_year -= 1900;
+                tm.tm_mon -= 1;
+                tm.tm_isdst = -1;
                 return (long long)mktime(&tm) * 1000;
+            }
         }
     }
     return 0;
