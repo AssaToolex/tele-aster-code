@@ -299,6 +299,8 @@ static int asrtiny_exec(struct ast_channel *chan, const char *data)
     struct utterance_runner runner;
     float *pcm_buf = NULL;
     size_t pcm_buf_size = 0;
+
+    memset(&runner, 0, sizeof(runner));
     char raw_lang[64] = DEFAULT_LANG;
     char langs[64] = "";
     char start_lang[16] = "";
@@ -470,13 +472,7 @@ static int asrtiny_exec(struct ast_channel *chan, const char *data)
 
     if (!error && runner.session) {
         if (runner_finish(&runner) == 1 && runner.pending_final[0]) {
-            pbx_builtin_setvar_helper(chan, "ASR_TEXT",
-                                      runner.pending_final);
-            if (st.all_text[0])
-                strncat(st.all_text, " ",
-                        sizeof(st.all_text) - strlen(st.all_text) - 1);
-            strncat(st.all_text, runner.pending_final,
-                    sizeof(st.all_text) - strlen(st.all_text) - 1);
+            finalize_utterance(&st, &runner);
         }
     }
 
