@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.1] - 2027-01-02
+
+### Changed
+- Tag releases now package Asterisk module builds (`app_asr_tiny.so`) for Ubuntu 22.04/24.04/26.04 (amd64/arm64) in addition to AGI binaries.
+
 ## [0.8.0] - 2027-01-02
 
 ### Added
