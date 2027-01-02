@@ -227,3 +227,12 @@ jobs:
               bash /work/scripts/ci_e2e_baresip.sh
             '
 
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-baresip-artifacts
+          retention-days: 60
+          path: |
+            dist/e2e/*
+

@@ -3,6 +3,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.7] - 2027-01-02
+
+### Changed
+- E2E Baresip job now stores wav/text/webhook artifacts (retention 60 days) and attempts DTMF '*' during call.
+
 ## [0.8.6] - 2027-01-02
 
 ### Added

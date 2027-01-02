@@ -5,6 +5,16 @@ set -euxo pipefail
 # Minimal E2E: baresip calls Asterisk/ASRTiny, mock webhook receives recognized text.
 # Expected env: TINYASR_ASR_PATH, TINYASR_VAD_PATH, ASR_MODULE_SO
 
+mkdir -p /work/dist/e2e || true
+collect_artifacts() {
+  cp /tmp/test16.wav /work/dist/e2e/test16.wav 2>/dev/null || true
+  cp /tmp/test8k.wav /work/dist/e2e/test8k.wav 2>/dev/null || true
+  cp /tmp/webhooks.jsonl /work/dist/e2e/webhooks.jsonl 2>/dev/null || true
+  cp /tmp/mock.log /work/dist/e2e/mock.log 2>/dev/null || true
+  cp /tmp/asterisk.log /work/dist/e2e/asterisk.log 2>/dev/null || true
+}
+trap collect_artifacts EXIT
+
 ASR_MODULE_SO="${ASR_MODULE_SO:-/work/dist/app_asr_tiny.so}"
 MOCK_PORT="${MOCK_PORT:-8089}"
 WEBHOOK_OUT="${WEBHOOK_OUT:-/tmp/webhooks.jsonl}"
@@ -78,9 +88,13 @@ asterisk -rx "module show like asrtiny" | tee /tmp/module-load.txt
 grep -q app_asr_tiny /tmp/module-load.txt
 
 # generate test speech audio
-mkdir -p /tmp/bs
+mkdir -p /tmp/bs /work/dist/e2e
 espeak-ng -ven-us+m3 -s150 "hello hello this is a test call" -w /tmp/test16.wav
 ffmpeg -y -i /tmp/test16.wav -ac 1 -ar 8000 -c:a pcm_s16le /tmp/test8k.wav
+cp /tmp/test16.wav /work/dist/e2e/test16.wav || true
+cp /tmp/test8k.wav /work/dist/e2e/test8k.wav || true
+printf '%s
+' "hello hello this is a test call" > /work/dist/e2e/expected_text.txt
 
 # baresip config
 cat >/tmp/bs/accounts <<'ACC'
@@ -102,16 +116,21 @@ audio_alert             aufile,/tmp/test8k.wav
 CFG
 
 # place call (best effort flags; baresip versions differ)
-timeout 60 baresip -f /tmp/bs -e "d7499@127.0.0.1" || true
+# send DTMF '*' after dialing to exercise ASRTiny star-interrupt path (best effort)
+timeout 60 baresip -f /tmp/bs -e "d7499@127.0.0.1" -e "/ausrc aufile,/tmp/test8k.wav" -e "/sndcode *" || true
 
 sleep 5
 curl -s http://127.0.0.1:${MOCK_PORT}/ >/dev/null || true
 
 echo "== webhook payloads =="
 cat "$WEBHOOK_OUT" || true
+cp "$WEBHOOK_OUT" /work/dist/e2e/webhooks.jsonl || true
+cp /tmp/mock.log /work/dist/e2e/mock.log || true
+asterisk -rx "pjsip show endpoints" > /work/dist/e2e/pjsip-endpoints.txt || true
+asterisk -rx "module show like asrtiny" > /work/dist/e2e/module.txt || true
 
 python3 - <<'PY'
-import json, sys
+import json, sys, pathlib
 p = sys.argv[1]
 rows = []
 try:
@@ -122,10 +141,7 @@ try:
 except FileNotFoundError:
     rows = []
 print('webhook_count=', len(rows))
-if not rows:
-    raise SystemExit('no webhook received')
-# require at least one payload containing text/turn keys in body json
-ok=False
+texts=[]
 for r in rows:
     body=r.get('body','')
     try:
@@ -133,10 +149,13 @@ for r in rows:
     except Exception:
         continue
     if 'text' in obj and 'turn' in obj:
-        ok=True
+        texts.append(obj.get('text',''))
         print('sample=', obj)
-        break
-if not ok:
+pathlib.Path('/work/dist/e2e/recognized_texts.json').write_text(json.dumps(texts, ensure_ascii=False, indent=2), encoding='utf-8')
+pathlib.Path('/work/dist/e2e/recognized_text.txt').write_text("\n".join(texts), encoding='utf-8')
+if not rows:
+    raise SystemExit('no webhook received')
+if not texts:
     raise SystemExit('webhook payload missing expected fields')
 PY "$WEBHOOK_OUT"
 
