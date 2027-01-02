@@ -388,6 +388,64 @@ sudo apt-get install -y asterisk asterisk-dev
 
 Для CI/релизов также публикуются готовые пакеты `app_asr_tiny.so` для Ubuntu 22.04/24.04/26.04 (amd64/arm64) — см. `docs/RELEASING.md`.
 
+## ⚙️ Установка модуля в Asterisk (настройки)
+
+1. **Установить `.so` в каталог модулей Asterisk**
+   - Скопируйте `app_asr_tiny.so` в каталог модулей (обычно `/usr/lib/asterisk/modules/`).
+   - Проверить каталог: `asterisk -rx "core show settings" | grep "Module directory"`
+   - Права: `root:root`, `755`.
+
+2. **Задать переменные окружения для моделей (обязательно)**
+   - Модуль читает при загрузке:
+     - `TINYASR_ASR_PATH=/opt/tinyasr/models/<model>.tzf`
+     - `TINYASR_VAD_PATH=/opt/tinyasr/models/silero_vad.tzf`
+   - Если переменные не заданы или файлы недоступны, `module load app_asr_tiny` завершится ошибкой (`load declined`).
+   - Для systemd (рекомендуется):
+     ```bash
+     sudo systemctl edit asterisk
+     ```
+     Добавьте:
+     ```ini
+     [Service]
+     Environment="TINYASR_ASR_PATH=/opt/tinyasr/models/ru.tzf"
+     Environment="TINYASR_VAD_PATH=/opt/tinyasr/models/silero_vad.tzf"
+     ```
+     Затем:
+     ```bash
+     sudo systemctl daemon-reload
+     sudo systemctl restart asterisk
+     ```
+
+3. **Загрузить модуль и проверить**
+   - `sudo asterisk -rx "module load app_asr_tiny"`
+   - `sudo asterisk -rx "module show like asrtiny"`
+   - В логе должен быть `ASRTiny: models loaded ...`
+
+4. **Настроить dialplan (`extensions.conf`)**
+   - Вызов: `ASRTiny(max_duration,beep_interval,webhook_url,webhook_bearer)`
+   - Пример:
+     ```asterisk
+     exten => 7499,1,Answer()
+      same => n,Set(WH_URL=https://example.com/webhook?text=${URLENCODE(${ASR_TEXT})}&turn=${ASR_TURN})
+      same => n,ASRTiny(120,0,${WH_URL},)
+      same => n,NoOp(TEXT=${ASR_TEXT})
+      same => n,NoOp(TEXT_ALL=${ASR_TEXT_ALL})
+      same => n,Hangup()
+     ```
+
+5. **(Опционально) Канальные переменные**
+   - `ASRTINY_LANG` — язык/список языков (для текущего C API фактически используется start/первый язык).
+   - `ASRTINY_ECHO_DRAIN_MS` — тишина после beep (мс).
+   - `ASRTINY_WEBHOOK_INTERVAL` — минимальный интервал между webhook-запросами (сек).
+
+6. **Настройки телефонии (для сценария с SIP-телефоном)**
+   - В `pjsip.conf` для endpoint: `dtmf_mode=rfc4733` (чтобы DTMF `*` завершал фразу).
+   - При NAT/проблемах с RTP обычно нужны: `rtp_symmetric=yes`, `force_rport=yes`, `rewrite_contact=yes`, `direct_media=no`.
+
+7. **Зависимости и доступы**
+   - Должны быть доступны runtime-библиотеки (`libjansson`, `libcurl`; `libtinyasr` линкуется статически в `.so`).
+   - Процесс Asterisk должен иметь права на чтение файлов моделей.
+
 ## 📌 Замечания по применению
 
 1. **Совместимость TinyASR C API** — `app_asr_tiny.c` адаптирован под C API `dkaraush/tinyasr` (в т.ч. `tinyasr_session_new` с `lang/clock/beam/low_cpu/err`). При смене upstream TinyASR сверяйте `tinyasr.h` и при необходимости правьте `real_session_new`/обёртки.

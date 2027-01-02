@@ -42,13 +42,16 @@ sudo apt-get install -y asterisk asterisk-dev
 # Option B: build inside Asterisk source tree
 # ./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr
 
-# 3. Configure models
-export TINYASR_ASR_PATH=/opt/models/en-ru-uk.tzf
-export TINYASR_VAD_PATH=/opt/models/silero_vad.onnx
+# 3. Configure models (required before loading module)
+export TINYASR_ASR_PATH=/opt/models/ru.tzf
+export TINYASR_VAD_PATH=/opt/models/silero_vad.tzf
 
 # 4. Load module
 asterisk -rx "module load app_asr_tiny"
+asterisk -rx "module show like asrtiny"
 ```
+
+> For systemd, set `TINYASR_ASR_PATH`/`TINYASR_VAD_PATH` via `systemctl edit asterisk` (`Environment=`). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#️-установка-модуля-в-asterisk-настройки).
 
 ## Documentation / Документация
 
