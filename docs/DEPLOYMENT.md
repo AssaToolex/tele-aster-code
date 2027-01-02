@@ -375,10 +375,23 @@ ASR_LANG не обновляется Модель не шлёт language соб�
 
 ---
 
+## 🔧 Сборка модуля (вариант 2, рекомендуется)
+
+Используйте системные пакеты Asterisk (заголовки из `/usr/include/asterisk/`):
+
+```bash
+sudo apt-get install -y asterisk asterisk-dev
+./scripts/build_tiny_system.sh /opt/tinyasr
+```
+
+Альтернатива (сборка в дереве исходников Asterisk): `./scripts/build_tiny.sh /usr/src/asterisk-20 /opt/tinyasr`.
+
+Для CI/релизов также публикуются готовые пакеты `app_asr_tiny.so` для Ubuntu 22.04/24.04/26.04 (amd64/arm64) — см. `docs/RELEASING.md`.
+
 ## 📌 Замечания по применению
 
-1. **`app_asr_tiny.c` использует 5-аргументный `tinyasr_session_new`** — сверьте с реальным `tinyasr.h`. Если сигнатура отличается (например, `const char **langs, size_t n_langs`), правьте только `real_session_new` и `real_session_lang`.
+1. **Совместимость TinyASR C API** — `app_asr_tiny.c` адаптирован под C API `dkaraush/tinyasr` (в т.ч. `tinyasr_session_new` с `lang/clock/beam/low_cpu/err`). При смене upstream TinyASR сверяйте `tinyasr.h` и при необходимости правьте `real_session_new`/обёртки.
 
-2. **`docs/DEPLOYMENT.md`** — полная версия, с 5 частями и 2 примерами. Пример B теперь использует `en-ru-uk` (мультиязычный пакет), чтобы показать работу `ASR_LANG`.
+2. **Мультиязычность** — текущий C API принимает один язык за сессию. Если `ASRTINY_LANG` содержит список (`en,ru,uk`), модуль использует `start_lang`/первый язык.
 
 3. **`ASR_LANG`** — обновляется только в мультиязычном режиме, когда TinyASR присылает `{"type":"language","lang":"..."}`. В одноязычном (`ASRTINY_LANG=ru`) остаётся пустым.

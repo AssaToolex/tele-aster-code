@@ -73,8 +73,8 @@ make -C agi/tests run
 
 ```bash
 # create a release tag
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.8.1
+git push origin v0.8.1
 ```
 
 > Note: CI releases also publish prebuilt `app_asr_tiny.so` packages for Ubuntu 22.04/24.04/26.04 (amd64/arm64), built against distro `asterisk-dev`. You can still build locally via `scripts/build_tiny_system.sh` or `scripts/build_tiny.sh`.

@@ -5,7 +5,7 @@
 
 - Project version is tracked in `VERSION`.
 - Changes are tracked in `CHANGELOG.md`.
-- Release tags use the format `vX.Y.Z` (example: `v0.1.0`).
+- Release tags use the format `vX.Y.Z` (example: `v0.8.1`).
 
 ## CI
 
@@ -43,8 +43,8 @@ Example:
 
 ```bash
 # update VERSION / CHANGELOG first
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.8.1
+git push origin v0.8.1
 ```
 
 ### GitLab
