@@ -8,3 +8,10 @@ target/
 *.gz
 .env
 secrets/
+
+# AGI test binaries
+agi/tests/test_events
+agi/tests/test_beep
+agi/tests/test_convert
+agi/tests/test_runner
+agi/tests/test_property
