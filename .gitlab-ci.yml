@@ -40,3 +40,20 @@ agi-build:
   script:
     - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o /tmp/opencode_select agi/opencode_select.c agi/opencode_select_lib.c -ljansson -lcurl
     - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o /tmp/ip_normalize agi/ip_normalize.c agi/opencode_select_lib.c -ljansson -lcurl
+
+release-artifacts:
+  stage: build
+  image: ubuntu:24.04
+  rules:
+    - if: $CI_COMMIT_TAG
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends build-essential gcc libjansson-dev libcurl4-openssl-dev ca-certificates
+  script:
+    - mkdir -p dist
+    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o dist/opencode_select-linux-x86_64 agi/opencode_select.c agi/opencode_select_lib.c -ljansson -lcurl
+    - gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi -o dist/ip_normalize-linux-x86_64 agi/ip_normalize.c agi/opencode_select_lib.c -ljansson -lcurl
+    - cd dist && sha256sum * > SHA256SUMS-linux-x86_64.txt
+  artifacts:
+    paths:
+      - dist/
+    expire_in: never

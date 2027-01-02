@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-x86_64:
+    name: Build AGI binaries (linux-x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libjansson-dev libcurl4-openssl-dev
+
+      - name: Build
+        run: |
+          mkdir -p dist
+          gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
+            -o dist/opencode_select-linux-x86_64 \
+            agi/opencode_select.c agi/opencode_select_lib.c \
+            -ljansson -lcurl
+          gcc -O2 -Wall -Wextra -D_GNU_SOURCE -Iagi \
+            -o dist/ip_normalize-linux-x86_64 \
+            agi/ip_normalize.c agi/opencode_select_lib.c \
+            -ljansson -lcurl
+          chmod +x dist/*
+          cd dist && sha256sum * > SHA256SUMS-linux-x86_64.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: agi-linux-x86_64
+          path: dist/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: build-linux-x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: agi-linux-x86_64
+          path: dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/opencode_select-linux-x86_64
+            dist/ip_normalize-linux-x86_64
+            dist/SHA256SUMS-linux-x86_64.txt
