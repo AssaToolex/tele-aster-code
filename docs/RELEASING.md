@@ -5,7 +5,7 @@
 
 - Project version is tracked in `VERSION`.
 - Changes are tracked in `CHANGELOG.md`.
-- Release tags use the format `vX.Y.Z` (example: `v0.8.1`).
+- Release tags use the format `vX.Y.Z` (example: `v0.9.1`).
 
 ## CI
 
@@ -16,7 +16,9 @@ Jobs:
 - `SPDX Header Check` — verifies SPDX headers in `*.c/*.h/*.sh`
 - `AGI Unit Tests` — runs `make -C agi/tests run`
 - `AGI Binaries Build` — builds `opencode_select` and `ip_normalize`
-- `Asterisk Module Build (Ubuntu 22.04/24.04/26.04)` — builds TinyASR C API and compiles `app_asr_tiny.so` against distro `asterisk-dev` (artifact per Ubuntu version)
+- `Asterisk Module Build (Ubuntu 22.04/24.04/26.04 × amd64/arm64)` — builds TinyASR C API, compiles `app_asr_tiny.so` against distro `asterisk-dev`, then performs a real Asterisk module-load smoke test with real TinyASR models; uploads artifacts (`app_asr_tiny.so`, `libtinyasr.a`, `tinyasr.h`, `asterisk-dev-version.txt`, `module-load.txt`).
+- `AGI IP selection smoke (127.0.0.1/127.0.0.2)` — runs mock OpenCode HTTP APIs on different loopback IPs and verifies `ip_normalize`/`opencode_select` target selection; uploads artifacts (retention 60 days).
+- `E2E (Asterisk + Baresip + mock webhook)` — SIP call via Baresip to Asterisk/`ASRTiny`, real TinyASR models, mock webhook captures recognized text; includes DTMF `*` attempt and uploads wav/text/webhook artifacts (retention 60 days). Current scenario: `en/ru/uk` × 2 attempts.
 
 ### GitLab CI
 Pipeline: `.gitlab-ci.yml`
@@ -43,8 +45,8 @@ Example:
 
 ```bash
 # update VERSION / CHANGELOG first
-git tag v0.8.1
-git push origin v0.8.1
+git tag v0.9.1
+git push origin v0.9.1
 ```
 
 ### GitLab

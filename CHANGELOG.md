@@ -3,6 +3,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.1] - 2027-01-02
+
+### Added
+- Documentation for CI smoke/E2E tests (Asterisk module load, AGI IP target selection, Baresip+webhook E2E artifacts).
+
+### Changed
+- Release/docs updated for v0.9.x.
+
 ## [0.8.9] - 2027-01-02
 
 ### Added
